@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex, nofollow">
-<!-- Tripsake v0.32.23 (round 56 fixes) -->
+<!-- Tripsake v0.32.24 (round 57 fixes) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060a14">
@@ -560,14 +560,14 @@ button.x{min-width:44px;min-height:44px}
 @media (max-width:899px){.grab{padding:14px 0 12px;min-height:40px;align-items:center}.grab i{width:56px;height:6px}.stats{touch-action:none}}
 .brand h1,.layersbtn{white-space:nowrap}
 @media (max-width:380px){.brand h1{font-size:calc(24px * var(--fs,1))}.layersbtn{padding:0 12px;font-size:calc(17px * var(--fs,1))}}
-#boot{position:fixed;inset:0;z-index:9999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 42%,rgba(242,178,74,.16),transparent 55%),var(--space);transition:opacity .25s ease;animation:bootout 0s 4s forwards}
+#boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 42%,rgba(242,178,74,.16),transparent 55%),var(--space);transition:opacity .25s ease;animation:bootout 0s 4s forwards}
 #boot h1{margin:0;font-family:var(--display);font-weight:400;font-size:44px;line-height:1;color:var(--ink)}#boot h1 em{color:var(--lit-soft)}
 #boot p{margin:0;font-size:18px;color:var(--muted)}
 #boot.go{opacity:0;pointer-events:none}
 @keyframes bootout{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media (prefers-reduced-motion:reduce){#boot{transition:none}}
 @media (max-width:899px) and (max-height:600px){:is(#panel[data-pos="full"],#panel.pullup) #tabbody > :is(.postcard,.otdhero):first-child img{max-height:72px!important;height:72px;aspect-ratio:auto!important;object-fit:cover}} /* pulled up on a short phone: the picture comes back as a band, so the whole card still shows above the tab bar (Nikola r56) */
-body.quickadd #overlay{visibility:hidden}#quickmsg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:60;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:calc(18px * var(--fs,1));box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:calc(100vw - 32px)} /* one-tap sample trips: the picker and review work out of sight (Nikola r56) */
+body.quickadd #overlay{visibility:hidden}body.quickadd::after{content:"";position:fixed;inset:0;z-index:55} /* nothing behind takes a tap while the sample trips are added */#quickmsg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);width:max-content;box-sizing:border-box;text-align:center;transition:opacity .25s;pointer-events:none;z-index:60;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:calc(18px * var(--fs,1));box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:calc(100vw - 32px)}#quickmsg.done{transform:translate(-50%,0)}#quickmsg.go{opacity:0} /* one-tap sample trips: the picker and review work out of sight (Nikola r56) */
 </style>
 
 <div id="boot" aria-hidden="true"><h1>Trip<em>sake</em></h1><p>Lighting up your globe…</p></div><!-- a quick branded start screen instead of the empty shell (Nikola r55, Alan yes 11-26); it hides itself after 4 s even if the page fails -->
@@ -863,7 +863,7 @@ async function loadImages(){
   let moved = false;
   for (const sn of snaps){ if (sn.img){ imgCache.set(sn.id, sn.img); try { await idb.put(sn.id, sn.img); sn.hasImg = true; delete sn.img; moved = true; } catch(e){} } }
   if (moved) store.set("snaps", snaps);
-  rerender();
+  imgsReady = true; rerender();
 }
 let CATS = [...BASE_CATS, ...customCats];
 const allSnaps = () => [...snaps, ...SAMPLE_SNAPS];
@@ -876,8 +876,10 @@ if (!diaryOn) layers.diary = false;
 const photoCache = new Map();
 var PH_ROT = store.get("phRot", {}) || {};
 function rotCanvas(src, deg){ const c = document.createElement("canvas"), q = deg === 90 || deg === 270; c.width = q ? src.height : src.width; c.height = q ? src.width : src.height; const x = c.getContext("2d"); x.translate(c.width / 2, c.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(src, -src.width / 2, -src.height / 2); return c; }
+var imgsReady = false; /* your saved photos are read from storage just after start; until then a photo shows a plain loading tile, not "couldn't be shown" (Nikola r57) */
+const loadingTile = (w, h) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'%3E%3Crect width='100%25' height='100%25' fill='%231b2233'/%3E%3C/svg%3E`;
 function photo(scene, seed, w = 480, h = 360){
-  if (scene === "real"){ const im = imgCache.get("rp:" + seed); if (im) return im; scene = "missing"; }
+  if (scene === "real"){ const im = imgCache.get("rp:" + seed); if (im) return im; if (!imgsReady) return loadingTile(w, h); scene = "missing"; }
   if (scene === "missing") return missingTile(w, h);
   const rot = (PH_ROT && PH_ROT[seed]) || 0; // a drawn photo you turned in Go through photos (your own photos are turned for good when you rotate them)
   const key = scene + "|" + seed + "|" + w + "|" + rot;
@@ -1640,7 +1642,7 @@ function renderBody(){
     h += `<button class="morerow" data-tips-again><div class="flag ring">?</div><div class="txt"><div class="t">Show tips again</div><div class="s">Bring back the help lines you've already seen</div></div></button>`;
     });
   }
-  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.32.23${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
+  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.32.24${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
   b.innerHTML = h; watchFirst();
 }
 const firstRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (typeof sheetPos !== "undefined" && sheetPos === "half") halfAgain(); }) : null;
@@ -1694,6 +1696,7 @@ function setSheet(pos){ sheetPos = pos; $("#panel").classList.remove("statsaway"
     /* go at least one step the way the finger went; a long pull keeps going to whichever size is closest beyond that */
     const ahead = ORDER.filter((k, i) => dir > 0 ? i > at : i < at);
     if (!ahead.length){ setSheet(sheetPos); return; }
+    if (sheetPos === "full" && dir < 0){ setSheet(hv < SHEET_H.peek + (SHEET_H.half - SHEET_H.peek) * .35 ? "peek" : "half"); return; } /* down from full stops at half unless you drag most of the way to the bottom: on short phones half sits close to full, so a medium drag used to skip it (Nikola r57); a long pull still goes to the globe (Alan 11-16) */
     setSheet(ahead.reduce((b, k) => Math.abs(SHEET_H[k] - hv) < Math.abs(SHEET_H[b] - hv) ? k : b, ahead[0])); };
   for (const el of [gr, st]){ el.addEventListener("pointerdown", e => down(e, el)); el.addEventListener("pointermove", move); el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); el.addEventListener("lostpointercapture", e => { if (live && e.target === el) end(e); }); }
   st.addEventListener("click", e => { if (eatClick){ eatClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
@@ -2351,6 +2354,7 @@ function memFinish(pts, o, prog){ const {noLoc, noLocNames, noLocPts, outside, w
   loadState.homeOk = true; openReview(); if (loadState.quick) quickAdd();
 }
 function quickStart(){ document.body.classList.add("quickadd"); let m = document.getElementById("quickmsg"); if (!m){ m = document.createElement("div"); m.id = "quickmsg"; m.setAttribute("role", "status"); document.body.appendChild(m); } m.textContent = "Adding 4 sample trips…"; clearTimeout(quickStart.t); quickStart.t = setTimeout(quickSlow, 8000); }
+function quickDone(msg){ let m = document.getElementById("quickmsg"); if (!m){ m = document.createElement("div"); m.id = "quickmsg"; m.setAttribute("role", "status"); document.body.appendChild(m); } const top = innerHeight * (1 - SHEET_H.half / 100); m.textContent = "✓ " + msg; m.classList.add("done"); m.style.top = Math.max(8, Math.round(top / 2 - 26)) + "px"; try { srSay(msg); } catch(e){} setTimeout(() => { m.classList.add("go"); setTimeout(() => m.remove(), REDUCED() ? 0 : 300); }, 1800); }
 function quickEnd(){ clearTimeout(quickStart.t); document.body.classList.remove("quickadd"); const m = document.getElementById("quickmsg"); if (m) m.remove(); }
 function quickSlow(){ const L = loadState, busy = document.body.classList.contains("quickadd"); quickEnd(); if (busy && L && L.quick && !SAVING){ L.quick = false; toast("The sample trips are taking a while. Check them here and tap Add."); } } /* never a silent dead end: after 8 s the review shows with a message */
 function quickAdd(){ const L = loadState; if (!L || !L.quick || L.quickGo || L.lastChecking || SAVING) return; const b = document.querySelector("[data-ld-add]"); if (!b || b.disabled) return; L.quickGo = true; document.querySelectorAll("[data-ld-keep]").forEach(c => { c.checked = true; }); try { syncAddBtn(); } catch(e){} addRealTrips(); } /* called when the review is drawn and whenever its checks finish: tick every sample trip and add them, once */
@@ -2734,7 +2738,7 @@ function realAddedNotice(){ let v = null; try { v = JSON.parse(sessionStorage.ge
 function openLaunchpad(v){
   const ids = [...(v.ids || []), ...(v.joined || []).map(j => j.id)].filter((id, k, a) => id && a.indexOf(id) === k); const pc = u => stopsOf(u).reduce((a, s) => a + s.photos.length, 0); const trips = ids.map(id => TRIPS.find(t => t.id === id)).filter(Boolean).sort((a, b) => pc(b) - pc(a)); if (!trips.length) return false; /* the biggest trip leads */
   store.set("launchSeen", true); store.set("staged", false); /* your first trip is in: the extras under More show from now on */
-  if (v.quick){ quickEnd(); closeSheet(true); tab = "trips"; store.set("tab", tab); renderTabs(); renderBody(); showList(); $("#tabbody").scrollTop = 0; setSheet("half"); const msg = `Added ${tmCount(trips)} from the sample set`; setTimeout(() => toast(msg), 350); return true; } /* the toast waits for the sheet to close, so it docks above the tab bar */ /* one tap: straight to Trips, no ready screen */
+  if (v.quick){ clearTimeout(quickStart.t); document.body.classList.remove("quickadd"); closeSheet(true); tab = "trips"; store.set("tab", tab); renderTabs(); renderBody(); showList(); $("#tabbody").scrollTop = 0; setSheet("half"); quickDone(`${tmCount(trips).replace(/trips?/, "sample $&")} added`); return true; } /* the "Adding" card turns into a short ✓ over the globe, so nothing covers the first card (Nikola r57) */ /* one tap: straight to Trips, no ready screen */
   const t = trips[0], st = stopsOf(t), n = st.reduce((a, s) => a + s.photos.length, 0), onlyJoin = !v.n;
   const mem = trips.every(u => u.homeMem), head = trips.length > 1 ? `Your ${tmCount(trips)} are ready` : onlyJoin ? "Your trip is updated" : mem ? "Your memory is ready" : "Your trip is ready";
   const receipt = [`${plural(v.saved || 0, "photo")} saved`, v.already ? `${v.already.toLocaleString()} already on your globe, so not saved twice` : "", v.failed ? `${plural(v.failed, "photo")} couldn't be opened here${v.heicFails ? " (iPhone HEIC; try Safari)" : ""}, so ${v.failed === 1 ? "it wasn't" : "they weren't"} saved. The ${v.failed === 1 ? "original is" : "originals are"} still safe in your photo library` : "", v.left ? `left out: ${v.left}` : "", "nothing on your phone was changed"].filter(Boolean).join(" · ");
@@ -3534,7 +3538,7 @@ function revisitPick(){ const now = shToday(), past = TRAVEL().filter(t => t.end
 function revisitHTML(){ if (store.get("revisitHidden", "") === todayStr()) return ""; const t = revisitPick(); if (!t) return "";
   const mo = Math.max(1, Math.round((shToday() - new Date(t.end + "T12:00:00")) / (30.44 * 864e5))), ago = mo < 24 ? `${plural(mo, "month")} ago` : `${plural(Math.floor(mo / 12), "year")} ago`, n = stopsOf(t).length;
   let img = ""; try { const c = tripCover(t); if (c) img = `<img src="${photoLazy(c.scene, c.id, 960, 480)}" alt="" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;display:block;margin:4px 0 8px">`; } catch(e){}
-  return `<div class="postcard" aria-label="A trip to revisit"><div class="stamp" aria-hidden="true">↺</div><small>A trip to revisit</small><h3>${esc(t.title)}</h3>${img}<p style="margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px">${ago} · ${plural(n, "place")}<button style="text-decoration:underline;color:var(--muted);font-size:inherit;flex:none" data-revisit-hide>Not today</button></p><div class="row-btns" style="margin-top:8px"><button class="btn primary" data-replay="${t.id}" data-why="${esc(`A trip to revisit · ${WATCHED[t.id] ? "from" : "not watched yet, from"} ${ago}`)}" aria-label="Watch its story"><span class="lf">▶ Watch its story</span><span class="ls">▶ Watch</span></button><button class="btn" data-open-trip="${t.id}" aria-label="See this trip"><span class="lf">See this trip</span><span class="ls">See trip</span></button></div></div>`; } /* "Not today" sits on the date line, so the card is one row shorter (Nikola r53) */
+  return `<div class="postcard" aria-label="A trip to revisit"><div class="stamp" aria-hidden="true">↺</div><small>A trip to revisit</small><h3>${esc(t.title)}</h3>${img}<p style="margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>${ago} · ${plural(n, "place").replace(" ", "\u00a0")}</span><button style="text-decoration:underline;color:var(--muted);font-size:inherit;flex:none" data-revisit-hide>Not today</button></p><div class="row-btns" style="margin-top:8px"><button class="btn primary" data-replay="${t.id}" data-why="${esc(`A trip to revisit · ${WATCHED[t.id] ? "from" : "not watched yet, from"} ${ago}`)}" aria-label="Watch its story"><span class="lf">▶ Watch its story</span><span class="ls">▶ Watch</span></button><button class="btn" data-open-trip="${t.id}" aria-label="See this trip"><span class="lf">See this trip</span><span class="ls">See trip</span></button></div></div>`; } /* "Not today" sits on the date line, so the card is one row shorter (Nikola r53) */
 function backAgainHomeHTML(){ const recent = [...TRIPS].sort((a, b) => b.start.localeCompare(a.start)).slice(0, 2); const off = store.get("backSeen", {}) || {};
   for (const t of recent){ if (off[t.id]) continue; const hs = backAgain(t); if (!hs.length) continue; const h = hs.sort((a, b) => b.nth - a.nth)[0];
     return `<div class="suggest backcard" style="position:relative;padding-right:56px"><b>🔁 Back again · ${esc(t.title)}</b><p>${backLine(h)}</p><div class="row-btns" style="margin-top:8px"><button class="btn" data-open-trip="${t.id}" aria-label="See this trip"><span class="lf">See this trip</span><span class="ls">This trip</span></button><button class="btn" data-open-trip="${h.last.trip.id}" aria-label="See last time"><span class="lf">See last time</span><span class="ls">Last time</span></button></div><button class="close" style="top:6px;right:6px" data-back-dismiss="${t.id}" aria-label="Hide this card">✕</button></div>`; }
