@@ -824,7 +824,16 @@ function makePiece() {
   let r = rng() * weights.reduce((a, b) => a + b), si = 0;
   while ((r -= weights[si]) > 0) si++;
   const cells = SHAPES[si];
-  return { cells, color: 1 + Math.floor(rng() * 6), letters: cells.map(randLetter), specials: cells.map(rollSpecial), used: false, fresh: true };
+  const p = { cells, color: 1 + Math.floor(rng() * 6), letters: cells.map(randLetter), specials: cells.map(rollSpecial), used: false, fresh: true };
+  for (let i = 0; expertOn() && i < 20 && selfWord(p); i++) p.letters = cells.map(randLetter);
+  return p;
+}
+// Expert (Alan 2026-11-30: "It should never give the ready made word in expert"): no piece spells a word all
+// by itself, so every word has to use letters already on the board.
+function selfWord(p) {
+  const sim = Array.from({ length: N }, () => Array(N).fill(null));
+  p.cells.forEach(([r, c], k) => sim[r][c] = { ch: p.letters[k] });
+  return findWords(sim, p.cells).some(w => w.w.length >= minLen());
 }
 
 // Levels 1-5 in Endless: each new set of three pieces includes one that can make or grow a word on the
@@ -847,11 +856,13 @@ const EASY_WORDS = "cat dog sun hat red map cup bed pen box egg fan jam log net 
 // (on a very empty or very full board) a straight piece spelling a short everyday word.
 function wordPiece() {
   let bestP = null, bestS = 0;
-  // Expert and the Long words challenge build on the letters already on the board, like every other level. A whole
-  // 4-letter word piece is only the last resort: handed first, it gave Stephanie ready words over and over in
-  // Expert (2026-11-30), as it had on Long words at level 93 (2026-11-22).
-  for (const p of [...extendPieces(), ...Array.from({ length: 20 }, makePiece)]) { const s = helpScore(p); if (s > bestS) { bestS = s; bestP = p; } if (bestS >= 5) break; }
-  for (let i = 0; bestS < minLen() && i < 12; i++) {
+  // Expert and the Long words challenge build on the letters already on the board, like every other level. In
+  // Expert the help is a small piece (3 letters at most) and never a whole word: ready words handed over again and
+  // again spoiled it for Stephanie (2026-11-30, Alan: "never give the ready made word in expert ... make the pieces
+  // smaller"). On Long words a whole word is only the last resort (Stephanie, level 93, 2026-11-22).
+  const ok = p => !expertOn() || (p.cells.length <= 3 && !selfWord(p));
+  for (const p of [...extendPieces(), ...Array.from({ length: 20 }, makePiece)]) { if (!ok(p)) continue; const s = helpScore(p); if (s > bestS) { bestS = s; bestP = p; } if (bestS >= 5) break; }
+  for (let i = 0; !expertOn() && bestS < minLen() && i < 12; i++) {
     const letters = [...pick(minLen() > 3 ? SEED_WORDS : EASY_WORDS)], down = rng() < 0.5, cells = letters.map((_, k) => down ? [k, 0] : [0, k]);
     const p = { cells, color: 1 + Math.floor(rng() * 6), letters, specials: cells.map(() => null), used: false, fresh: true };
     const s = helpScore(p); if (s > bestS) { bestS = s; bestP = p; }
@@ -3225,7 +3236,7 @@ const AD_UNITS = {
 // Shown at the bottom of Help so players and reviewers can quote it. Keep in step with versionName (Android) and MARKETING_VERSION (iOS).
 const APP_VERSION = "1.3.1";
 // Filled in by the build with the commit and build time, so testers can tell builds apart.
-const BUILD_STAMP = "f9426b8 2026-12-01 01:21Z";
+const BUILD_STAMP = "1162dda 2026-12-01 01:38Z";
 let adsReady = false;
 
 // Test builds say which ad step failed, so a tester can report it; store builds stay quiet.
