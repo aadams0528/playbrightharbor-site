@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex, nofollow">
-<!-- Tripsake v0.32.27 (round 60 fixes) -->
+<!-- Tripsake v0.32.28 (round 61 fixes) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060a14">
@@ -1387,7 +1387,7 @@ function openAddMenu(more){ const row = (attr, icon, t, sub) => `<button class="
     ${row("data-load-photos", "⤓", "Photos from a trip", "Pick photos. We find the trips and places in them")}
     ${row("data-home-mem", "🏠", "A memory close to home", "A night out, a birthday, a ball game. It doesn't count as travel")}
     ${row("data-add-more", "＋", "More ways to add", "A moment, a place you want to visit, or a trip by hand")}
-    <button class="addmore" data-sample-photos>${REAL_TRIPS.length ? "Practice again with sample photos" : "New here? Practice with sample photos first"}</button>${"" /* Muse r27: the old label read like "look at the samples"; r35: on the Add screen every time, not only before your first trip */}
+    <button class="addmore" data-sample-photos>${REAL_TRIPS.length ? "Practice again with sample photos" : "Walk me through it"}</button>${"" /* Muse r27: the old label read like "look at the samples"; r35: on the Add screen every time, not only before your first trip */}
     ${onceNote("addMenu", `<p class="note" style="margin:0">To add photos to a trip you already have, open the trip and tap <b>Add photos</b>.</p>`)}</div>`, "add"); }
 // Layers: what shows on the globe, and the globe's style, in one place
 function openLayers(){ openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Layers")}${onceNote("layers", `<p class="note" style="margin:0">Choose what shows on the globe. Tap a row to show or hide it.</p>`)}<div class="layerlist" id="layers"></div>
@@ -1642,7 +1642,7 @@ function renderBody(){
     h += `<button class="morerow" data-tips-again><div class="flag ring">?</div><div class="txt"><div class="t">Show tips again</div><div class="s">Bring back the help lines you've already seen</div></div></button>`;
     });
   }
-  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.32.27${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
+  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.32.28${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
   b.innerHTML = h; watchFirst();
 }
 const firstRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (typeof sheetPos !== "undefined" && sheetPos === "half") halfAgain(); }) : null;
@@ -2355,21 +2355,21 @@ function memFinish(pts, o, prog){ const {noLoc, noLocNames, noLocPts, outside, w
 }
 function quickMsg(){ let m = document.getElementById("quickmsg"); if (!m){ m = document.createElement("div"); m.id = "quickmsg"; document.body.appendChild(m); } return m; } /* not a live region: srSay says it once (Nikola r58) */
 function pillPlace(m){ m.classList.remove("inrow"); m.style.top = "";
-  const form = f => { if (!m.dataset[f] || m.dataset.form === f) return; m.innerHTML = m.dataset[f]; m.dataset.form = f; m.classList.toggle("one", f === "one"); }; /* the text is only rebuilt when its form changes, so Show them keeps keyboard focus (Nikola r60) */
+  const form = f => { if (!m.dataset[f] || m.dataset.form === f) return; const had = m.contains(document.activeElement); m.innerHTML = m.dataset[f]; m.dataset.form = f; m.classList.toggle("one", f === "one"); if (had){ const b = m.querySelector("[data-qshow]"); if (b) b.focus(); } }; /* a switch keeps Show them focused (Nikola r61) */ /* the text is only rebuilt when its form changes, so Show them keeps keyboard focus (Nikola r60) */
   const pnow = $("#panel").getBoundingClientRect().top, pt = isPhone() && SHEET_H[sheetPos] ? innerHeight * (1 - SHEET_H[sheetPos] / 100) : pnow; /* where the panel is going, not mid-slide */
   const hb = Math.max(0, ...[".brand", "#layersBtn"].map(q => { const e = document.querySelector(q); return e && e.offsetParent ? e.getBoundingClientRect().bottom : 0; }));
   const z = document.querySelector(".zoomctl"), zr = z && z.getBoundingClientRect(), zt = zr && zr.height ? pt + (zr.top - pnow) : null; /* the zoom buttons ride on the panel's top edge */
   const low = (w, h) => zt != null && (innerWidth + w) / 2 > zr.left && (innerWidth - w) / 2 < zr.right ? Math.min(pt, zt - 6) : pt; /* keep clear of + − ◎ too (Nikola r60) */
   const fits = (w = m.offsetWidth, h = m.offsetHeight) => { const lo = low(w, h); return lo - hb >= Math.max(48, h + 8) ? Math.round(hb + (lo - hb - h) / 2) : null; };
-  let top = null; if (m.dataset.full){ if (!m.dataset.fw){ form("full"); m.dataset.fw = m.offsetWidth; m.dataset.fh = m.offsetHeight; } /* the two-line size is measured once, then checked without rebuilding */ top = fits(+m.dataset.fw, +m.dataset.fh); if (top != null) form("full"); else if (m.dataset.one){ form("one"); top = fits(); } else form("full"); } else top = fits(); /* a short screen gets the one-line form, so it still fits over the globe (Nikola r59) */
+  let top = null; if (m.dataset.full){ const key = innerWidth + "|" + BIG_TEXT; if (m.dataset.fk !== key){ form("full"); m.dataset.fw = m.offsetWidth; m.dataset.fh = m.offsetHeight; m.dataset.fk = key; } /* the two-line size is measured once per screen width and text size, then checked without rebuilding */ top = fits(+m.dataset.fw, +m.dataset.fh + (m.dataset.form === "one" && m.style.visibility !== "hidden" ? 8 : 0)); /* back to two lines only with 8 px to spare, so it never flips back and forth (Nikola r61) */ if (top != null) form("full"); else if (m.dataset.one){ form("one"); top = fits(); } else form("full"); } else top = fits(); /* a short screen gets the one-line form, so it still fits over the globe (Nikola r59) */
   if (top != null){ m.style.top = top + "px"; return true; }
   const lo2 = pt + $("#grab").getBoundingClientRect().height + $("#stats").getBoundingClientRect().height + 4, ph = m.offsetHeight; m.classList.add("inrow"); m.style.top = Math.round(Math.max(hb + 4, hb + (lo2 - hb - ph) / 2)) + "px"; return false; } /* one spot for both messages: centred in the open globe between the Tripsake name and the panel; if that gap is too small, it also covers the grip and stats row for a moment, but never the first card or the name (Nikola r58) */
 function quickStart(){ document.body.classList.add("quickadd"); const m = quickMsg(); m.classList.remove("done", "go", "one"); delete m.dataset.full; delete m.dataset.one; delete m.dataset.form; m.textContent = "Adding 4 sample trips…"; quickStart.at = Date.now(); pillPlace(m); try { srSay("Adding 4 sample trips"); } catch(e){} clearTimeout(quickStart.t); quickStart.t = setTimeout(quickSlow, 8000); }
-function quickDone(msg, hidden){ const m = quickMsg(); m.classList.add("done"); ["form", "fw", "fh"].forEach(k => delete m.dataset[k]);
+function quickDone(msg, hidden){ const m = quickMsg(); m.classList.add("done"); ["form", "fw", "fh", "fk"].forEach(k => delete m.dataset[k]);
   m.dataset.full = `<b>✓ ${esc(msg)}</b>${hidden ? `<span class="qhid">${plural(hidden, "example trip")} hidden <button class="btn" data-qshow>Show them</button></span>` : ""}`;
   m.dataset.one = `<b>✓ ${esc(msg.replace(/ sample trips?/, ""))}${hidden ? ` · <button class="lnk" data-qshow aria-label="Show the ${plural(hidden, "hidden example trip")}">Show ${hidden} hidden</button>` : ""}</b>`;
-  pillPlace(m); try { srSay(msg + (hidden ? `. The sample traveler's ${plural(hidden, "example trip")} are hidden. To show them, use Sample traveler in More.` : "")); } catch(e){}
-  clearTimeout(quickDone.t); const fade = () => { if (m.contains(document.activeElement) || m.matches(":hover")){ quickDone.t = setTimeout(fade, 1500); return; } m.classList.add("go"); setTimeout(() => m.remove(), REDUCED() ? 0 : 300); }; quickDone.t = setTimeout(fade, hidden ? 6000 : 1800); } /* it waits while Show them has focus or a pointer on it (Nikola r59) */ /* with the hidden example trips named, it stays long enough to tap Show them (Alan 11-30) */
+  m.style.visibility = "hidden"; setTimeout(() => requestAnimationFrame(() => { if (!m.isConnected) return; pillPlace(m); m.style.visibility = ""; try { srSay(msg + (hidden ? `. The sample traveler's ${plural(hidden, "example trip")} are hidden. To show them, use Sample traveler in More.` : "")); } catch(e){} }), 320); /* placed once the panel has its new size, so its first frame is already in its spot (Nikola r61) */
+  clearTimeout(quickDone.t); const fade = () => { if (m.contains(document.activeElement) || m.matches(":hover")){ quickDone.t = setTimeout(fade, 1500); return; } m.classList.add("go"); setTimeout(() => m.remove(), REDUCED() ? 0 : 300); }; quickDone.t = setTimeout(fade, hidden ? 6320 : 2120); } /* it waits while Show them has focus or a pointer on it (Nikola r59) */ /* with the hidden example trips named, it stays long enough to tap Show them (Alan 11-30) */
 function quickEnd(keep){ clearTimeout(quickStart.t); document.body.classList.remove("quickadd"); const m = document.getElementById("quickmsg"); if (m && !keep) m.remove(); }
 function quickSlow(){ const L = loadState, busy = document.body.classList.contains("quickadd"); if (busy && SAVING && Date.now() - (quickStart.at || 0) < 20000){ quickStart.t = setTimeout(quickSlow, 4000); return; } /* the trips are saving: keep the one calm card, for up to 20 s (Nikola r59) */ quickEnd(); if (busy && L && L.quick){ L.quick = false; toast(SAVING ? "The sample trips are still saving. They'll show on Trips when they're done." : "The sample trips are taking a while. Check them here and tap Add."); } } /* never a silent dead end: after 8 s the review shows with a message */
 function quickAdd(){ const L = loadState; if (!L || !L.quick || L.quickGo || L.lastChecking || SAVING) return; const b = document.querySelector("[data-ld-add]"); if (!b || b.disabled) return; L.quickGo = true; document.querySelectorAll("[data-ld-keep]").forEach(c => { c.checked = true; }); try { syncAddBtn(); } catch(e){} addRealTrips(); } /* called when the review is drawn and whenever its checks finish: tick every sample trip and add them, once */
@@ -4050,7 +4050,7 @@ async function refreshTrips(openId, msg){
   { const ct = $("#chipTag"); if (ct && REAL_TRIPS.length) ct.textContent = NOSAMPLE ? "Prototype · your trips" : "Prototype · your trips + sample"; }
   await loadImages(); // brings in the new photos and redraws everything
   if (openId && TRIPS.find(x => x.id === openId)) openTrip(openId, true); else closeSheet();
-  if (msg){ toast(msg); const t = [...document.querySelectorAll(".toast")].pop(); if (t) t.style.visibility = "hidden"; setTimeout(() => { if (t && t.isConnected){ dockToast(t); t.style.visibility = ""; } }, 350); } /* it shows once the panel has settled, already in its spot (Nikola r59, r60) */
+  if (msg){ toast(msg); const t = [...document.querySelectorAll(".toast")].pop(); if (t){ t.style.visibility = "hidden"; t.removeAttribute("role"); } /* announced once, when it shows */ setTimeout(() => { if (t && t.isConnected){ dockToast(t); t.style.visibility = ""; try { srSay(msg); } catch(e){} } }, 350); } /* it shows once the panel has settled, already in its spot (Nikola r59, r60) */
   window.__tgRefreshed = (window.__tgRefreshed || 0) + 1; // lets tests know the rebuild finished
 }
 function openTripAfterReload(){ let id = null, msg = null; try { id = sessionStorage.getItem("tgOpenTrip"); sessionStorage.removeItem("tgOpenTrip"); msg = sessionStorage.getItem("tgAddedMsg") || sessionStorage.getItem("tgDeletedMsg"); sessionStorage.removeItem("tgAddedMsg"); sessionStorage.removeItem("tgDeletedMsg"); } catch(e){} if (msg) setTimeout(() => toast(msg), 900); if (id && TRIPS.find(x => x.id === id)) setTimeout(() => openTrip(id), 500); }
@@ -4481,7 +4481,8 @@ document.addEventListener("click", e => {
   if ((b = g("[data-stop-restore]"))){ const id = b.dataset.stopRestore; delete stopState[id]; store.set("stopState", stopState); const s = TRIPS.flatMap(t => t.stops).find(x => x.id === id); rerender(); openTrip(s.trip.id, true); toast(`${stopName(s)} is back in the trip`); return; }
   if ((b = g("[data-stop-rename]"))){ const id = b.dataset.stopRename; const h4 = b.closest(".stop").querySelector("h4"); const s = TRIPS.flatMap(t => t.stops).find(x => x.id === id);
     if (h4){ const inp = document.createElement("input"); inp.type = "text"; inp.value = stopName(s); inp.dataset.stopname = id; inp.setAttribute("aria-label", "Stop name"); h4.replaceWith(inp); inp.focus(); inp.select(); } return; }
-  if (g("[data-leave-practice]")){ leavePractice(); return; }
+  if (g("[data-leave-practice-yes]")){ leavePractice(); return; }
+  if (g("[data-leave-practice]")){ openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Leave practice?")}<p class="note" style="margin:0">The trips and photos you added in practice will be cleared. Your saved trips are not touched.</p><div class="row-btns"><button class="btn primary" data-leave-practice-yes>Leave</button><button class="btn" data-close>Stay</button></div></div>`); return; } /* one check before practice is thrown away (Alan 12-01) */
   if (g("[data-guide]")){ openGuide(1); return; }
   if ((b = g("[data-guide-trip]"))){ guideTrip = b.dataset.guideTrip; guideRename = null; guideStop = null; const t = TRIPS.find(x => x.id === guideTrip); selectedTrip = t; flyToStops(t.stops); openGuide(2); return; }
   if (g("[data-guide-skip]")){ store.set("guided", true); closeSheet(); toast("Tap ▶ next to any trip to watch its story"); return; }
@@ -4668,7 +4669,7 @@ function samplePhotoFiles(){
     return new File([exifJPEG(raw, p.t, p.lat, p.lon)], p.name, {type:"image/jpeg", lastModified:p.t}); });
 }
 async function trySamplePhotos(quick){ /* quick: one tap adds the 4 sample trips and lands on Trips (Nikola r55, Alan yes 11-26); the Add tab's "Practice adding photos" still walks through each step */
-  openLoader(); if (quick){ loadState.quick = true; quickStart(); } loadState.period = "all"; document.querySelectorAll("[data-ld-period]").forEach(x => x.setAttribute("aria-pressed", x.dataset.ldPeriod === "all"));
+  openLoader(); if (quick){ loadState.quick = true; quickStart(); } else document.querySelectorAll("[data-sample-photos][data-quick]").forEach(b => { b.style.display = "none"; }); /* the step-by-step practice shows no second way to add the same samples (Nikola r61) */ loadState.period = "all"; document.querySelectorAll("[data-ld-period]").forEach(x => x.setAttribute("aria-pressed", x.dataset.ldPeriod === "all"));
   $("#ldProg").textContent = "Making sample photos…"; await new Promise(r => setTimeout(r, 30));
   let files = []; try { files = samplePhotoFiles(); } catch(e){ quickEnd(); $("#ldProg").textContent = "Couldn't make the sample photos in this browser."; return; }
   loadState.sample = true; processFiles(files);
