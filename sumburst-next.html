@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- number-blast ceb06c5 (PR #52, 1.5.0 Sum list levels) -->
+<!-- number-blast 7391f40 (PR #53, 1.5.1 Sum list polish) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -382,7 +382,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
       <a class="btn plain" id="insiders" href="https://playbrightharbor.com/insiders.html" target="_blank" rel="noopener">⭐ Join Insiders: play our next games first</a>
       </div>
     </div>
-    <p class="tester" hidden>Sumburst 1.5.0 test version · ads and purchases are samples.</p>
+    <p class="tester" hidden>Sumburst 1.5.1 test version · ads and purchases are samples.</p>
     <p class="tester" hidden><small>Test page only:</small> <button type="button" class="linkbtn" id="tester-reset">Start fresh (erase this browser's Sumburst save)</button></p>
   </div>
 </template>
@@ -640,7 +640,7 @@ function sumListIntro(){
   if(store.get('nb-sumlist-seen',false)){news(`Level ${level} · 🎯 Sum list\nMake ${listWords(sumList.t)}`,true);return}
   store.set('nb-sumlist-seen',true);
   const ex=sumList.t.slice(0,3);
-  openSheet(`<h3>🎯 Sum list!</h3><p>Make <b>every</b> sum on the list. Each one gets a ✓. Make them all to clear the level. <b>Gold</b> still means it will blast.</p>
+  openSheet(`<h3>🎯 Sum list!</h3><p>Make <b>every</b> sum on the list with touching blocks in a <b>row or column</b>. Each one gets a ✓. Make them all to clear the level. <b>Gold</b> still means it will blast.</p>
     <div class="ex-chips" aria-hidden="true">${ex.map((t,i)=>`<span class="slchip${i===1?' done':''}">${t}</span>`).join('')}</div>
     <p class="why" style="text-align:center">Here ${ex[1]} is made. ${listWords([ex[0],ex[2]])} still to go.</p>
     <div class="btns"><button class="btn" id="sl-go">Let's go</button></div>`);
@@ -1366,7 +1366,7 @@ function buildBoard(){boardEl.innerHTML='';for(let i=0;i<N*N;i++){const d=docume
 const tutCell=()=>tut?LESSONS[tut.step].cell:-1;
 function renderBoard(pv){
   const cells=boardEl.children,near=pv?new Set():nearSums(board);if(pv)nearSpot=new Set();
-  if(near.size&&!store.get('nb-near-seen',false)){store.set('nb-near-seen',true);news(`✨ A soft gold edge means one more block can make ${T}. The gold dot shows where it goes.`,true)}
+  if(near.size&&!store.get('nb-near-seen',false)){store.set('nb-near-seen',true);news(`✨ A soft gold edge means one more block can make ${sumList?'a number on the list':T}. The gold dot shows where it goes.`,true)}
   for(let i=0;i<N*N;i++){
     const el=cells[i],t=board[i];let cls='cell',html=tileHTML(t);
     if(pv&&pv.ghost.has(i)){html=tileHTML(pv.tiles.get(i));cls+=' ghost'+(pv.hint?' hintg':'')}
@@ -1418,7 +1418,7 @@ function renderHUD(){
   renderList();
   const tw=twist()?.id;document.body.classList.toggle('tw-lucky7',tw==='lucky7');document.body.classList.toggle('tw-bombs',tw==='bombs');
   if(tut){$('lvl').innerHTML=`Level 1 · <span class="lp">${Math.min(score,goalFor(1))} of ${goalFor(1)}</span><span class="sub">Lesson ${tut.step+1} of ${LESSONS.length}: learn to play</span>`;$('bar').style.width=Math.min(100,score/goalFor(1)*100)+'%'}
-  else if(sumList){const n=sumList.t.length;$('lvl').innerHTML=`Level ${level}${expertOn()?' <span title="Expert">💎</span>':''} · <span class="lp">${n-listLeft()} of ${n} sums</span><span class="sub">${mode==='daily'?`<span class="ladder" title="Daily #${dailyNo()}">${(c=>starStr(starsFor(c))+((n=>n?` next: level ${n}`:' all 3 today!')(STAR_LEVELS.find(l=>l>c))))(hudCleared??level-1)}</span>`:'🎯 Sum list'}</span>`;halfBump=false}
+  else if(sumList){const n=sumList.t.length;$('lvl').innerHTML=`Level ${level}${expertOn()?' <span title="Expert">💎</span>':''} · <span class="lp">${n-listLeft()} of ${n} sums</span><span class="sub">${mode==='daily'?`<span class="ladder" title="Daily #${dailyNo()}">${(c=>starStr(starsFor(c))+((n=>n?` next: level ${n}`:' all 3 today!')(STAR_LEVELS.find(l=>l>c))))(hudCleared??level-1)}</span>`:(expertOn()?'🎯 Sum list · 3+ blocks':'🎯 Sum list')}</span>`;halfBump=false}
   else{$('lvl').innerHTML=`Level ${level}${expertOn()?' <span title="Expert">💎</span>':''}${twist()?' <span class="tw" title="Challenge level">⚡</span>':''} · <span class="lp">${Math.min(levelPts(),goalFor(level))} of ${goalFor(level)}${level>=HALF_FROM&&halfPaid?` <span class="half${halfBump?' bump':''}" title="Halfway: +${HALF_COINS} coins collected" aria-label="Halfway reward collected">🎯</span>`:''}</span><span class="sub">${mode==='daily'?`<span class="ladder" title="Daily #${dailyNo()}">${(c=>starStr(starsFor(c))+((n=>n?` next: level ${n}`:' all 3 today!')(STAR_LEVELS.find(l=>l>c))))(hudCleared??level-1)}</span>`:twist()?`⚡ ${twist().short}`:expertOn()?'💎 Expert · points to clear':'Endless · points to clear'}</span>`;$('bar').style.width=Math.min(100,levelPts()/goalFor(level)*100)+'%';halfBump=false}
   $('bar').parentNode.classList.toggle('half',!tut&&level>=HALF_FROM);$('bar').parentNode.classList.toggle('paid',!tut&&level>=HALF_FROM&&halfPaid);
   $('score').innerHTML='<small>Score</small>'+score.toLocaleString();
@@ -1457,7 +1457,7 @@ function setHint(){
     (tool==='eraser'?`, or tap <b>Eraser</b> to clear a block and open up a sum.`:tool==='shuffle'?`, or tap <b>Shuffle</b> for new pieces.`:'.');
   else if(movable&&moveHintNow)h.innerHTML='Wrong spot? <b>Drag</b> the piece you just placed to move it, until you pick up the next one.';
   else if(levelStartHint&&level===2)h.innerHTML='Fresh board! Each level needs a few more points to clear.';
-  else if(sumList)rule=true,h.innerHTML=`🎯 <b>Sum list:</b> make every number on the list. Each one gets a ✓. <b>Gold</b> means it will blast!`;
+  else if(sumList)rule=true,h.innerHTML=expertOn()?`🎯 <b>Sum list</b> · 💎 Expert: 3+ blocks. Make every number on the list.`:`🎯 <b>Sum list:</b> make every number on the list. Each one gets a ✓. <b>Gold</b> means it will blast!`;   // Expert keeps its 3+ cue (Cooper round 23)
   else if(twist())rule=true,h.innerHTML=`⚡ <b>${twist().short}</b> · `+(expertOn()?`💎 Expert: 3+ blocks make <b>${T}</b>.`:`make <b>${T}</b>.`);   // one line, fades like the everyday line (Cooper + Nikola round 13)   // Expert keeps it to one line (Cooper round 13)   // the strip names this level's twist instead of the everyday rule (Nikola round 11)
   else if(minLen()>2)h.innerHTML=`💎 Expert: 3+ blocks make <b>${T}</b>.`,rule=true;   // short, and fades like the other rule lines (Nikola round 14)
   else h.innerHTML=`Touching blocks in a row or column that add up to exactly <b>${T}</b> blast. <b>Gold</b> means it will blast!`,rule=true;
@@ -2311,7 +2311,7 @@ function resumeGame(key='nb-save',welcome=true){
   introPending=g.introPending===true?-1:(g.introPending||false);   // older saves stored true
   renderModeTab();finishTurn();
   if(introPending!==false&&!over)levelIntro(introPending);
-  else if(!over&&welcome)news(`Welcome back!\nLevel ${level} · `+(sumList?`🎯 make ${listWords(sumList.t.filter((x,i)=>!sumList.done[i]))}`:`make ${T}`));
+  else if(!over&&welcome)news(`Welcome back!\nLevel ${level} · `+(sumList?`🎯 Finish your Sum list: ${listWords(sumList.t.filter((x,i)=>!sumList.done[i]))} to go`:`make ${T}`));
   return true;
 }
 function newGame(m,keepNews=false){
@@ -2433,7 +2433,8 @@ function bestMove(){
   tray.forEach((p,i)=>{if(!p)return;for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     if(!fitsAt(p,r,c))continue;const b=board.slice();p.cells.forEach(x=>b[(r+x.r)*N+c+x.c]=x.t);
     const runs=findRuns(b);if(!runs.length)continue;
-    const n=runs.reduce((a,run)=>a+run.cells.length,0);if(!best||n>best.n)best={i,r,c,n,b,runs}}});
+    const n=runs.reduce((a,run)=>a+run.cells.length,0)+(sumList?100*new Set(runs.filter(run=>!sumList.done[sumList.t.indexOf(run.t)]).map(run=>run.t)).size:0);   // on a Sum list, a number still to make comes first (Muse round 23)
+    if(!best||n>best.n)best={i,r,c,n,b,runs}}});
   return best;
 }
 function clearHint(){
