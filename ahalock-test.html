@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<!-- Ahalock prototype v0.31.11 (formerly Truthlock; daily logic puzzles). Unlisted test page: not linked from the site. Built from the ahalock repo src/game.html. -->
+<!-- Ahalock prototype v0.31.12 (formerly Truthlock; daily logic puzzles). Unlisted test page: not linked from the site. Built from the ahalock repo src/game.html. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ahalock (test version)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
@@ -3530,7 +3530,7 @@ function promoHelp() { try { const l = window.BHPromo && BHPromo.opts ? BHPromo.
 function promoWire(where) { try { if (window.BHPromo && BHPromo.opts) BHPromo.wire(document.querySelector('.sheet'), where); } catch (e) {} }
 // Help & settings: the 12 lessons and the two switches in one place, so home keeps a single row.
 // Store builds say the store version (1.0, as in the iPhone and Android projects); the test page keeps the prototype line.
-const VERSION_LINE = TEST_BUILD ? 'Ahalock prototype v0.31.11 · future days open for testing' : 'Ahalock 1.0.1 (0.31.11)';
+const VERSION_LINE = TEST_BUILD ? 'Ahalock prototype v0.31.12 · future days open for testing' : 'Ahalock 1.0.1 (0.31.12)';
 function showHelp() {
   const cl = cleanAll();
   // Muse R22: one home for every setting, in groups, with Done pinned so Larger text never buries it.
@@ -4354,19 +4354,28 @@ function progKey() { if (!P || P.tutorial) return ''; if (P.story) return 'st-' 
 const PROG_F = ['miss', 'hints', 'hintPos', 'hintKeyPos', 'hintAll', 'allPaid', 'allBuy', 'told'];
 let progLast = '';
 function progLoad() { progLast = ''; const k = progKey(); if (!k) return; const all = store.get('pprog', {}) || {}, e = all[k]; if (!e) return; PROG_F.forEach(f => { if (e[f] !== undefined) P[f] = Array.isArray(e[f]) ? e[f].slice() : e[f]; }); if (e.el > 0) P.t0 = Date.now() - e.el; /* Nikola R58: the clock picks up where it was */ const c = {}; PROG_F.forEach(f => { if (P[f] !== undefined && P[f] !== null) c[f] = P[f]; }); progLast = JSON.stringify(c); }
-function progSave(leaving) { if (!P || P.tutorial) return; const k = progKey(); if (!k) return; const all = store.get('pprog', {}) || {};
+function progSave(leaving, hide) { if (!P || P.tutorial) return; const k = progKey(); if (!k) return; const all = store.get('pprog', {}) || {};
   if (P.solved) { if (all[k]) { delete all[k]; store.set('pprog', all); } progLast = ''; return; }
   const el = Date.now() - P.t0; /* Nikola R58: on leaving, the time so far is kept too (paused while away) */
-  if (!P.miss && !P.hints && !P.hintPos && !P.hintKeyPos && !(P.told && P.told.length) && !(leaving && el > 5000)) return;
+  if (!P.miss && !P.hints && !P.hintPos && !P.hintKeyPos && !(P.told && P.told.length) && !(leaving && el > (hide ? 1000 : 5000))) return; /* Nikola R61: a hide saves the time from the first second, so a rebuilt puzzle keeps it */
   const e = {}; PROG_F.forEach(f => { if (P[f] !== undefined && P[f] !== null) e[f] = P[f]; }); const js = JSON.stringify(e); if (js === progLast && !leaving) return; progLast = js;
   e.el = el; e.at = Date.now(); delete all[k]; all[k] = e; const ks = Object.keys(all); if (ks.length > 40) ks.slice(0, ks.length - 40).forEach(x => delete all[x]); store.set('pprog', all); }
 addEventListener('pagehide', () => { if (S.screen === 'puzzle') progSave(true); }); /* Nikola R59/R60: the clock pauses while the app is in the background. The pause is kept outside the puzzle and checked every second as well as on
    visibilitychange/pageshow, so a missed or reordered event (seen on the first puzzle of a fresh save) can't let the time away count. */
-let awayAt = 0, awayP = null;
-function awayCheck() { if (!P) return; if (document.hidden || document.visibilityState === 'hidden') { if (!awayAt && !P.solved) { awayAt = Date.now(); awayP = P; } return; }
-  if (!awayAt) return; if (awayP === P && !P.solved) { P.t0 += Date.now() - awayAt; const t = document.getElementById('tm'); if (t && S.screen === 'puzzle') t.textContent = fmtT(Date.now() - P.t0); } awayAt = 0; awayP = null; }
-document.addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { awayCheck(); try { if (S.screen === 'puzzle') progSave(true); } catch (e) {} } else awayCheck(); });
-addEventListener('pageshow', awayCheck); setInterval(awayCheck, 1000);
+let awayAt = 0, awayP = null, lastTick = 0, lastFrame = 0, awayPaint = false;
+/* Nikola R61: catch-alls so no route can count time away. (1) Hidden by the page's own report. (2) No frame painted for over
+   2.2 s while on the puzzle screen (a tab the browser still reports as visible but isn't drawing). (3) Timers stopped for over 2.5 s
+   (a frozen page): the gap is dropped. Each change is logged with console.debug('[clock]') so a future miss names its cause. */
+function awayCheck(from) { if (!P) { lastTick = 0; return; } const now = Date.now(), onPz = S.screen === 'puzzle' && !P.solved && !P.tutorial;
+  if (from === 'tick') { if (onPz && lastTick && !awayAt && now - lastTick > 2500 && awayP === null) { P.t0 += now - lastTick - 1000; console.debug('[clock] gap', now - lastTick); } lastTick = onPz ? now : 0; if (!onPz && !awayAt) lastFrame = 0; /* off the puzzle no frames are asked for, so an old frame time can't start a pause on the next puzzle */
+    if (onPz && typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => { lastFrame = Date.now(); if (awayPaint) awayCheck('frame'); }); }
+  const noPaint = onPz && lastFrame && from === 'tick' && now - lastFrame > 2200;
+  if (document.hidden || document.visibilityState === 'hidden' || noPaint) { if (!awayAt && !P.solved) { awayAt = noPaint && !document.hidden ? lastFrame : now; awayP = P; awayPaint = !!noPaint && !document.hidden; console.debug('[clock] away', document.visibilityState, noPaint ? 'no paint' : from || ''); } return; }
+  if (!awayAt || (awayPaint && from !== 'frame' && now - lastFrame > 2200)) return;
+  if (awayP === P && !P.solved) { P.t0 += now - awayAt; const t = document.getElementById('tm'); if (t && S.screen === 'puzzle') t.textContent = fmtT(now - P.t0); }
+  console.debug('[clock] back', now - awayAt, from || ''); awayAt = 0; awayP = null; awayPaint = false; lastTick = 0; }
+document.addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { awayCheck('hide'); try { if (S.screen === 'puzzle') progSave(true, true); } catch (e) {} } else awayCheck('show'); });
+addEventListener('pageshow', () => awayCheck('pageshow')); setInterval(() => awayCheck('tick'), 1000);
 function renderPuzzle() {
   progSave();
   S.screen = 'puzzle';
