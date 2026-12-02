@@ -186,7 +186,7 @@ canvas{display:block;width:100%;touch-action:none;border-radius:20px;-webkit-tou
 
 <div id="app" class="booting"><script>setTimeout(()=>{const a=document.getElementById("app");if(a)a.classList.remove("booting");},3000)</script>
   <div class="top">
-    <div class="brand" id="brand">Color Rivers<small><span class="proto">Prototype </span>v0.99.38<span class="lvls"> · 258 levels</span></small></div>
+    <div class="brand" id="brand">Color Rivers<small><span class="proto">Prototype </span>v0.99.39<span class="lvls"> · 258 levels</span></small></div>
     <button class="pill" id="dailyBtn" hidden aria-label="Daily River"></button>
     <button class="pill" id="starPill" aria-label="Total stars in all chapters"><span class="st">★</span><span id="totalStars">0</span></button>
     <button class="iconbtn" id="setBtn" aria-label="Settings">⚙</button>
@@ -807,7 +807,7 @@ function startLevel(n,keep,cut,extra){
   lesson=null;noteQ=[];pendingNote=null;$("noteCard").hidden=true;reserveTip();resize();glowTip();updateInk();updateStars();updateHintBtn();updateDailyBtn();if(!daily&&!bonus)store.set("cur",ID(n));
   // a chapter with no lesson level says what's new on its first board (Nikola, v0.57: Riverside and Wetlands opened cold)
   if(!daily&&!bonus&&!keep&&isFinale(n)&&!prog.seen["finhint:"+ID(n)]){prog.seen["finhint:"+ID(n)]=1;saveProg();setTimeout(()=>{if(lv===n&&!won&&$("sheet").hidden)toast(`This finale brings ${G.starts.length} hints of its own, one for each stream.`,3600);},700);} // say so once (Nikola, round 20)
-  if(!daily&&!bonus&&!keep&&isZap(n)&&!prog.seen["note:zap"]){prog.zapFirst=ID(n);saveProg();tipFill($("lvTip"));teachOnce("zap","⚡ Bonus river: ★★★ on every third level pays a free hint.");}
+  if(!daily&&!bonus&&!keep&&isZap(n)&&!prog.seen["note:zap"]){prog.zapFirst=ID(n);saveProg();tipFill($("lvTip"));teachOnce("zap","⚡ Bonus river: ★★★ on every third level pays +1 hint.");}
   applyDeco();weekNow(true);expertRun=!!opts.expert;
   if(!daily&&!bonus&&!keep){const C=CHAPTERS.find(c=>c.id===LV().ch);if(C&&C.note&&!C.teach.length&&(n===0||LEVELS[n-1].ch!==C.id)&&!prog.seen["note:ch"+C.id])teachOnce("ch"+C.id,`${C.title}: ${C.note}`);}
   const lsBack=fits&&extra&&Number.isInteger(extra.ls); // a lesson open at reload comes back, even one reopened by hand
@@ -864,7 +864,7 @@ const CREW={saw:{icon:"🦫",name:"Beaver's saw",aim:"Tap a beaver dam to saw th
   pick:{icon:"⛏️",name:"Mole's pick",aim:"Tap a boulder clump to crack it",no:"The pick only cracks boulder clumps, not dams or single stones"}};
 function updateCrew(){const b=$("crewBtn"),T=G&&G.tool&&CREW[G.tool];b.hidden=!T;if(!T)return;
   b.textContent=G.toolUsed?`${T.icon} ${G.tool==="saw"?"Saw":"Pick"} used`:`${T.icon} ${T.name}`;b.classList.toggle("aim",aiming);b.classList.toggle("used",G.toolUsed);}
-$("lvTitle").onclick=()=>{glowTip();markTip();};$("tipBtn").onclick=glowTip;
+$("lvTitle").onclick=()=>{glowTip();markTip();};$("tipBtn").onclick=$("lvTitle").onclick; /* ⓘ answers like a title tap (Nikola, round 45; Alan chose Dec 2) */
 // how ink is counted, on a tap of the ink (Muse, round 7; Alan chose Nov 14)
 {const ik=document.querySelector(".ink");ik.onclick=()=>toast("Ink counts each step of every stream. Shared cells and bridges count once for each stream.",4500);ik.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();ik.onclick();}};} // keyboard too (Nikola, round 8)
 $("crewBtn").onclick=()=>{if(won||!G.tool)return;if(G.toolUsed){toast("Restart the level to put it back");return;}
@@ -2011,12 +2011,14 @@ function zapBack(){prog.zap=prog.zap||{};let n=0;LEVELS.forEach((L,i)=>{if(isZap
   if(!n)return;prog.bonusHints=(prog.bonusHints||0)+n;saveProg();T("zap_back",{rivers:n});
   setTimeout(()=>toast(`⚡ +${n} hint${n>1?"s":""} for bonus rivers you'd already perfected`,3200),1500);}
 /* re-fit after Ink changes width (L152: "Fish ladd…" when Ink went 9 -> 10) and once fonts load (Nikola, round 24) */
-function inkFit(){requestAnimationFrame(()=>{const T=$("lvTitle");if(G&&T.scrollWidth-T.clientWidth>0&&!T.classList.contains("two"))setTitle(lv,LV());});}
+/* overflow check that also sees a fraction of a pixel: scrollWidth rounds, so a 121.4 px name in a 121 px box read as fitting and was cut (Nikola, round 45: L30 at 320 with Larger text) */
+function titleOver(T){if(T.scrollWidth-T.clientWidth>0)return true;try{const r=document.createRange();r.selectNodeContents(T);const cs=getComputedStyle(T),box=T.getBoundingClientRect().width-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0);return r.getBoundingClientRect().width>box+0.01;}catch(e){return false;}}
+function inkFit(){requestAnimationFrame(()=>{const T=$("lvTitle");if(G&&titleOver(T)&&!T.classList.contains("two"))setTitle(lv,LV());});}
 {const H=document.documentElement,show=()=>H.classList.remove("fwait");H.classList.add("fwait");setTimeout(show,600); /* the title waits for fonts, so a cold load doesn't flash a shorter title (Nikola, round 25) */
   try{document.fonts&&document.fonts.ready.then(()=>{if(G)setTitle(lv,LV());show();});}catch(e){show();}}
 /* the level name always shows: if the title doesn't fit beside Ink, "Level" drops, then Ink stacks over its par, then it takes two lines (Nikola, round 23: at 320 L228's name was cut) */
-let fitN=0;function titleCheck(){if(++fitN%30||!G)return;const T=$("lvTitle");if(T.scrollWidth-T.clientWidth>0&&!T.classList.contains("two"))setTitle(lv,LV());} /* if a font or emoji lands after the fit, the title re-fits instead of cutting the name (Nikola, round 44: "30 ⚡ · Plov…" at 320 with Larger text) */
-function setTitle(n,L,fin){const T=$("lvTitle"),H=T.parentElement,over=()=>T.scrollWidth-T.clientWidth>0;T.classList.remove("two");H.classList.remove("stk");T.textContent=titleText(n,L,fin);
+let fitN=0;function titleCheck(){if(++fitN%30||!G)return;const T=$("lvTitle");if(titleOver(T)&&!T.classList.contains("two"))setTitle(lv,LV());} /* if a font or emoji lands after the fit, the title re-fits instead of cutting the name (Nikola, round 44: "30 ⚡ · Plov…" at 320 with Larger text) */
+function setTitle(n,L,fin){const T=$("lvTitle"),H=T.parentElement,over=()=>titleOver(T);T.classList.remove("two");H.classList.remove("stk");T.textContent=titleText(n,L,fin);
   if(over()&&/^Level /.test(T.textContent))T.textContent=T.textContent.slice(6);if(over())H.classList.add("stk");if(over())T.classList.add("two");}
 function titleText(n,L,fin){L=L||LV();if(fin===undefined)fin=!daily&&!bonus&&L.gen&&L.ch&&(n===LEVELS.length-1||LEVELS[n+1].ch!==L.ch);
   return daily?`Daily River · ${dayLabel(daily.day)}`:L.long?`${L.name} · ${L.long.stage?"downstream":"upstream"}`:bonus?`Challenge river · ${L.name}`
