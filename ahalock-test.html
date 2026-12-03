@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<!-- Ahalock prototype v0.31.12 (formerly Truthlock; daily logic puzzles). Unlisted test page: not linked from the site. Built from the ahalock repo src/game.html. -->
+<!-- Ahalock prototype v0.31.13 (formerly Truthlock; daily logic puzzles). Unlisted test page: not linked from the site. Built from the ahalock repo src/game.html. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ahalock (test version)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
@@ -3127,20 +3127,21 @@ html.big .hcap{white-space:normal;line-height:17px;padding:2px 8px}
       android: "", ios: "", web: "https://playpebblepond.com", iosScheme: "pebblepond://", androidPkg: "com.playbrightharbor.pebblepond" },
   ];
 
-  // BHPromo.init({ self, prefix, store, track, kids }) once at start-up, after the store helper exists.
+  // BHPromo.init({ self, prefix, store, track, kids, test }) once at start-up, after the store helper exists.
   //   self:   this game's id (it is never promoted to itself)
   //   prefix: this game's storage prefix, e.g. "wb-" (keys <prefix>promo-*; keep them phone-only)
   //   store:  the game's store helper ({ get(key, fallback), set(key, value) })
   //   track:  optional analytics function (event, params); omit in kids games
+  //   test:   true only in test/beta builds (pass the game's test-build flag); false or missing in store builds
   // Then: BHPromo.forGameOver(offerShown) -> game or null; BHPromo.forHelp() -> list; BHPromo.card(game, where) -> HTML;
-  //       BHPromo.wire(rootEl, where) after inserting the HTML. ?promo in the URL previews every game.
+  //       BHPromo.wire(rootEl, where) after inserting the HTML. ?promo in the URL previews every game, only when test is true.
   const BHPromo = {
     games: BH_GAMES, opts: null, installed: {}, sessions: 0,
     init(opts) {
       this.opts = opts;
       const s = opts.store, k = opts.prefix + "promo-sessions";
       this.sessions = s.get(k, 0) + 1; s.set(k, this.sessions);
-      this.preview = !!opts.test && /[?&]promo\b/.test(location.search); // Ahalock: test builds only (Muse R21-R23)
+      this.preview = !!opts.test && /[?&]promo\b/.test(location.search);
       const L = window.Capacitor?.Plugins?.AppLauncher, p = this.platform();
       if (L && p !== "web") for (const g of this.pool()) {
         const url = p === "ios" ? g.iosScheme : g.androidPkg;
@@ -3478,6 +3479,7 @@ const FREE_HINTS = 2, AD_EVERY = 3;
 const noAds = () => !!store.get('noads', false);
 const adsOn = () => !!(window.AL_ADS && AL_ADS.ready() && !noAds());
 const adsGet = () => store.get('ads', { c: 0, s: 0 });
+function adBreak() { const a = adsGet(); a.c = 0; store.set('ads', a); } /* a hint video is the ad break: no between-puzzle ad straight after it */
 function adCount() { const a = adsGet(); a.c = (a.c || 0) + 1; store.set('ads', a); }
 function adNext(nextType, then) {
   const a = adsGet(); const lesson = nextType && !store.get('tut', {})[nextType];
@@ -3491,7 +3493,7 @@ function hintAsk() {
   openSheet('<h2>Need another hint?</h2><div class="sub">The first ' + FREE_HINTS + ' hints on each puzzle are free. Watch a short video to get the next step.</div>' +
     '<div class="col"><button class="btn" id="hvid">▶ Watch a video for a hint</button>' + buy + '<button class="btn ghost small" style="color:var(--ink);background:var(--panel2)" id="hno">Not now</button></div>');
   document.getElementById('hno').onclick = closeSheet;
-  document.getElementById('hvid').onclick = () => { closeSheet(); track('hint_video'); AL_ADS.rewarded(giveHint, () => toast('No hint this time. Watch to the end to get one.'), giveHint); };
+  document.getElementById('hvid').onclick = () => { closeSheet(); track('hint_video'); AL_ADS.rewarded(() => { adBreak(); giveHint(); }, () => { adBreak(); toast('No hint this time. Watch to the end to get one.'); }, giveHint); }; /* Studio rule (Oct 20): a hint video shown counts as the ad break */
   const b = document.getElementById('hbuy'); if (b) b.onclick = async () => { closeSheet(); if (await AL_STORE.buy()) giveHint(); };
 }
 function renderAdsRow() {
@@ -3530,7 +3532,7 @@ function promoHelp() { try { const l = window.BHPromo && BHPromo.opts ? BHPromo.
 function promoWire(where) { try { if (window.BHPromo && BHPromo.opts) BHPromo.wire(document.querySelector('.sheet'), where); } catch (e) {} }
 // Help & settings: the 12 lessons and the two switches in one place, so home keeps a single row.
 // Store builds say the store version (1.0, as in the iPhone and Android projects); the test page keeps the prototype line.
-const VERSION_LINE = TEST_BUILD ? 'Ahalock prototype v0.31.12 · future days open for testing' : 'Ahalock 1.0.1 (0.31.12)';
+const VERSION_LINE = TEST_BUILD ? 'Ahalock prototype v0.31.13 · future days open for testing' : 'Ahalock 1.0.1 (0.31.13)';
 function showHelp() {
   const cl = cleanAll();
   // Muse R22: one home for every setting, in groups, with Done pinned so Larger text never buries it.
