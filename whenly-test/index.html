@@ -423,7 +423,7 @@ textarea.copy{width:100%;font:inherit;font-size:14px;border:1px solid var(--line
     <button role="tab" id="tPractice" aria-selected="false"><span class="ni">🎲</span>Practice</button>
     <button role="tab" id="tExpert" aria-selected="false"><span class="ni">🏆</span>Expert</button>
   </nav>
-  <footer id="foot" hidden><span class="build"> · Whenly 1.0 test 88</span></footer>
+  <footer id="foot" hidden><span class="build"> · Whenly 1.0 test 89</span></footer>
 </div>
 
 <script id="bh-games">
@@ -1071,11 +1071,28 @@ let cloudApplying=false;
 // Every event goes to Firebase Analytics in the apps (once its config files are added) and to gtag on
 // the web if the page loads it. A local tally (tester tools) shows the events fire.
 let sessT0=Date.now(),sessDone=0;
+// Analytics starts switched off in the apps and turns on only after the consent step (see initAds). Events from the
+// first minutes of a brand-new install used to be lost because they were logged before that (studio fix, Wordglow #120).
+// They now wait here and are sent once analytics is on, or dropped if the player said no.
+let analyticsState="waiting";const pendingEvents=[]; /* "waiting" | "on" | "off" */
 function track(name,params={}){
   if(name==="puzzle_done")sessDone++;
   try{S.ev=S.ev||{};S.ev[name]=(S.ev[name]||0)+1;save()}catch(e){}
-  try{if(window.Capacitor?.isNativePlatform?.())window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params}).catch(()=>{})}catch(e){}
+  try{if(window.Capacitor?.isNativePlatform?.()&&analyticsState!=="off"){
+    if(analyticsState==="waiting"){if(pendingEvents.length<60)pendingEvents.push([name,params])}
+    else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params}).catch(()=>{})}}catch(e){}
   try{window.gtag&&gtag("event",name,params)}catch(e){}
+}
+// Phone-only flags (plain localStorage, never in the cloud save): the consent answer is per phone, first_launch per install.
+const lsGet=k=>{try{return localStorage.getItem(k)==="1"}catch(e){return false}},lsSet=k=>{try{localStorage.setItem(k,"1")}catch(e){}};
+function analyticsReady(on){
+  analyticsState=on?"on":"off";
+  const waiting=pendingEvents.splice(0);
+  console.info(`Analytics ${on?"on":"off"} after ${(performance.now()/1000).toFixed(1)}s; ${waiting.length} early events ${on?"sent":"dropped"}`);
+  if(!on)return;
+  /* our own once-per-install event, so new players are counted even if Firebase's first_open was missed */
+  if(!lsGet("whenly-first-launch-sent")){lsSet("whenly-first-launch-sent");window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name:"first_launch",params:{day:S.firstDay==null?0:dayNum()-S.firstDay}}).catch(()=>{})}
+  waiting.forEach(([n,p])=>window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name:n,params:p}).catch(()=>{}));
 }
 // Where players stop (keep-playing plan, Nov 12): one session_end each time the app goes to the background.
 document.addEventListener("visibilitychange",()=>{
@@ -2464,8 +2481,11 @@ async function initAds(){
     let info=await AdMob.requestConsentInfo();
     if(info.isConsentFormAvailable&&info.status==="REQUIRED")info=await AdMob.showConsentForm();
     // Analytics starts switched off (Info.plist, AndroidManifest.xml) and turns on once the consent step is done.
-    if(info.status==="OBTAINED"||info.status==="NOT_REQUIRED")PLUG.FirebaseAnalytics?.setEnabled({enabled:true}).catch(()=>{});
-  }catch(e){console.warn("Ads: consent failed",e)}
+    if(info.status==="OBTAINED"||info.status==="NOT_REQUIRED"){await PLUG.FirebaseAnalytics?.setEnabled({enabled:true}).catch(()=>{});lsSet("whenly-analytics-ok");analyticsReady(true)}
+    else analyticsReady(false);
+  }catch(e){console.warn("Ads: consent failed",e);
+    /* offline or a consent hiccup: a phone that already said yes keeps counting (Firebase holds the events until it's online) */
+    analyticsReady(lsGet("whenly-analytics-ok"))}
   if(PLATFORM==="ios")await AdMob.requestTrackingAuthorization().catch(()=>{});
   try{
     await AdMob.initialize({initializeForTesting:ADS_TESTING});
