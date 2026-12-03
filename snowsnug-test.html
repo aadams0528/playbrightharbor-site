@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cellipse cx=%2732%27 cy=%2736%27 rx=%2720%27 ry=%2724%27 fill=%27%232c3b63%27/%3E%3Cellipse cx=%2732%27 cy=%2742%27 rx=%2714%27 ry=%2716%27 fill=%27%23fff%27/%3E%3Crect x=%2714%27 y=%2726%27 width=%2736%27 height=%278%27 rx=%274%27 fill=%27%23e2503f%27/%3E%3C/svg%3E">
 <meta name="robots" content="noindex, nofollow">
-<!-- Snowsnug prototype v0.2.6 (working title; idea pipeline 2026-11-17, approved 2026-11-24). Unlisted test page: not linked from the site. -->
+<!-- Snowsnug prototype v0.2.7 (working title; idea pipeline 2026-11-17, approved 2026-11-24). Unlisted test page: not linked from the site. -->
 <title>Snowsnug (test version)</title>
 <meta name="theme-color" content="#cfe8f6">
 <style>
@@ -54,6 +54,8 @@ button:focus-visible, .lvl:focus-visible, #board:focus-visible { outline: 3px so
 @keyframes nudge { 30% { transform: scale(1.08); } 60% { transform: scale(.97); } }
 .hud { display: flex; flex-direction: column; gap: 2px; }
 .hud .name { font-weight: 800; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .namerow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.capbadge { flex: none; background: #fff4cf; border: 1.5px solid #e0b444; color: #6b4a00; border-radius: 10px; padding: 0 8px; font-weight: 800; font-size: .85rem; line-height: 1.5; white-space: nowrap; } /* the hint cap lives here, not in the tray (Alan 12-03: Badge) */
 .hud .line { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud .line span + span { color: var(--ink-soft); }
 .bar { height: 10px; border-radius: 6px; background: #c3d6e6; overflow: hidden; border: 1.5px solid #9fb6cc; box-shadow: inset 0 2px 0 rgba(60,90,120,.18); }
@@ -130,7 +132,7 @@ html.big #tray { min-height: 104px; }
     <button class="btn small" id="optBtn" aria-label="Settings">Aa</button>
   </div>
   <div class="hud">
-    <div class="name" id="goalText">Floe 1</div>
+    <div class="namerow"><div class="name" id="goalText">Floe 1</div><span class="capbadge" id="capBadge" role="img" aria-label="Hint used: 2 stars max on this floe" hidden>2★ max</span></div>
     <div class="line"><span id="warmText">0 of 2 warm</span><span id="slidesText">0 slides · par 1</span></div>
     <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
   </div>
@@ -168,7 +170,7 @@ html.big #tray { min-height: 104px; }
   <div class="opt"><span>Less motion</span><button class="btn toggle" id="optCalm" aria-pressed="false">Off</button></div>
   <div class="opt"><span>How to play</span><button class="btn" id="optHow">Show</button></div>
   <div class="row"><button class="btn" id="optClose">Close</button></div>
-  <p class="note ver" id="verText">Snowsnug prototype v0.2.6</p>
+  <p class="note ver" id="verText">Snowsnug prototype v0.2.7</p>
 </div></div>
 <div class="veil" id="howVeil" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="howTitle">
   <h2 id="howTitle">How to play</h2>
@@ -509,7 +511,7 @@ function refresh() {
   $('slidesText').textContent = n + (n === 1 ? ' slide' : ' slides') + ' · par ' + G.lv.par;
   var lock = G.solving || scripted();
   $('undoBtn').disabled = !n || lock; $('restartBtn').disabled = !n || lock;
-  $('hintBtn').disabled = G.won || lock; $('hintCap').hidden = !!G.hinted; $('hintBtn').setAttribute('aria-label', G.hinted ? 'Hint' : 'Hint, caps this floe at 2 stars');
+  $('hintBtn').disabled = G.won || lock; $('hintCap').hidden = !!G.hinted; $('capBadge').hidden = !G.hinted; $('hintBtn').setAttribute('aria-label', G.hinted ? 'Hint' : 'Hint, caps this floe at 2 stars');
 }
 function curStep() { return G.tut ? G.tut[G.tutStep] : null; }
 
@@ -622,7 +624,6 @@ function unbank() { var r = G.prevRec; if (!r || G.solving) return; var id = G.l
   ['stars', 'hint', 'best'].forEach(function (f) { if (r[f] === undefined) delete progress[f][id]; else progress[f][id] = r[f]; }); store.set('progress', progress); G.prevRec = null; say('Undone. The floe is not warm yet.'); }
 function setSel(k) { G.sel = k; if (k >= 0) describeSel(); else say(''); }
 function restart() { var ks = G.sel; cancelSlide(); if (G.anim || G.solving || scripted()) return; if (G.won && !G.winShown) { unbank(); clearTimeout(win.t); } else if (G.won) miss.li = -1; else if (G.hist.length) noteMiss(); startLevel(G.li); // before the win sheet, Restart takes the win back like Undo; after it, a fresh try (no hint cap) // after a win, a Restart is a fresh try (no hint cap)
-  if (G.hinted && !G.tut) tray($('trayText').textContent + ' Hint used: 2 stars max until you leave this floe.');
   if (ks >= 0 && ks < G.b.movers.length && !G.tut) setSel(ks); } // Restart keeps the selected penguin, like arrows and Undo
 function hint() {
   if (!canAct() || scripted()) return; var s = G.s, key = L.key(s), shown = false;
@@ -634,7 +635,7 @@ function hint() {
     G.hintNext = G.lv.hint2 && r.line.length > 1 ? { from: r.line[0], next: r.line[1] } : null; // some floes show the next two moves
     var t0 = $('trayText').textContent, snug = /^Too snug/.test(t0) ? t0.replace(/ (Slide|Now slide) the glowing.*$/, '') + ' ' : ''; tray(snug + hintLine()); kick(); });
 }
-function hintLine() { var m = G.b.movers[G.hint.k]; return 'Slide the glowing ' + (m.kind === 's' ? 'seal' : m.kind === 'c' ? 'chick' : 'penguin') + ' ' + G.hint.d + (G.hintNext ? '. Then a second arrow shows the next move' : '') + '. Hint used: 2 stars max.'; }
+function hintLine() { var m = G.b.movers[G.hint.k]; return 'Slide the glowing ' + (m.kind === 's' ? 'seal' : m.kind === 'c' ? 'chick' : 'penguin') + ' ' + G.hint.d + (G.hintNext ? '. Then a second arrow shows the next move' : '') + '.'; }
 function stars(n) { var p = G.lv.par; return n <= p ? 3 : n <= p + 2 ? 2 : 1; }
 function totalStars() { var t = 0; LEVELS.forEach(function (lv) { t += progress.stars[lv.id] || 0; }); return t; }
 function win() {
