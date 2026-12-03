@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex, nofollow">
-<!-- Pebble Pond (was Ripple) prototype v0.15.5 (working title; idea pipeline, 2026-11-03). Unlisted test page: not linked from the site. Replace this file to update. -->
+<!-- Pebble Pond (was Ripple) prototype v0.16.0 (working title; idea pipeline, 2026-11-03). Unlisted test page: not linked from the site. Replace this file to update. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#cfe5d6">
@@ -175,6 +175,10 @@ body.still #board .glint,body.still #board .caustic,body.still #scene .sway,body
 .daily .st svg{width:15px;height:15px}
 .daily.locked{background:#e5ede6;box-shadow:none;border-color:transparent}
 .daily .btn{flex:0 0 auto}
+.daily .cbtns{display:flex;flex-direction:column;gap:6px;flex:0 0 auto} /* v0.16.0: Play and Replay stacked, so the text keeps its room at 320 px */
+.chalList{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.chalList .btn{justify-content:space-between;width:100%;font-size:17px}
+.chalList .cstars{color:#c98a12;letter-spacing:2px}
 .opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:16px 0 4px}
 .opts .btn{font-size:16px;min-height:44px}
 .opts .btn[aria-pressed="false"]{opacity:.75}
@@ -318,7 +322,7 @@ body[data-theme="moon"] #winCard .btn:not(.primary){background:#eef4ff;color:#20
     <div class="cloud" id="cloudRow"></div>
     <div class="shop" id="storeRow"></div>
     <div class="tester hidden" id="testerNote">Tester tools on: all ponds open, Solve button shown.</div>
-    <div class="ver" id="ver">Pebble Pond v0.15.5 prototype</div>
+    <div class="ver" id="ver">Pebble Pond v0.16.0 prototype</div>
   </section>
 
   <section id="screenPlay" class="screen hidden">
@@ -3148,7 +3152,7 @@ function afterWinAd(go) {
 }
 function showMeVideo() {
   if (!window.BHAds || G.busy || G.won || G.hinted) return;
-  BHAds.rewarded(function () { G.freeShow = true; showMe(); }, function () { toast('No video right now. Show me still works (it caps this pond at 2 stars).', 3000); });
+  BHAds.rewarded(function () { ads.won = 0; ads.last = Date.now(); adsSave(); G.freeShow = true; showMe(); }, function () { /* v0.16.0 (Alan 12-03, studio rule): a watched video counts as the ad break, so no short ad follows straight after it */ toast('No video right now. Show me still works (it caps this pond at 2 stars).', 3000); });
 }
 function renderStoreRow() {
   var box = $('storeRow'); if (!box) return;
@@ -3257,12 +3261,32 @@ function renderChalRow() {
   var hd = document.createElement('b'); hd.textContent = '⚡ Challenge ponds'; txt.appendChild(hd);
   var l1 = document.createElement('span'); txt.appendChild(l1);
   var rc = rareCount(), toRare = 3 - (n % 3);
-  if (k < 0) { l1.textContent = 'All ' + CHAL.length + ' challenges cleared. Every rare visitor came!'; return; }
+  if (k < 0) { l1.textContent = 'All ' + CHAL.length + ' challenges cleared. Every rare visitor came!'; chalReplayBtn(box); return; }
   var v = chalVariant(k);
   l1.textContent = n + ' of ' + CHAL.length + ' cleared · ' + (v ? TWIST[v.twist].name : 'you pick the twist') + (rc < RARE.length ? ' · ' + toRare + ' more for a rare visitor' : '');
-  if (!chalReady(k)) { var l2 = document.createElement('span'); l2.textContent = 'Solve pond ' + (CHAL[k].src + 1) + ' to open the next one.'; txt.appendChild(l2); return; }
+  if (!chalReady(k)) { var l2 = document.createElement('span'); l2.textContent = 'Solve pond ' + (CHAL[k].src + 1) + ' to open the next one.'; txt.appendChild(l2); chalReplayBtn(box); return; }
   var pb = document.createElement('button'); pb.className = 'btn primary'; pb.id = 'btnChal'; pb.textContent = 'Play ' + (k + 1);
   pb.addEventListener('click', function () { startChallenge(k); }); box.appendChild(pb);
+  chalReplayBtn(box);
+}
+// v0.16.0 (Alan 12-03, from Muse r20): cleared Challenge ponds can be played again for more stars. Rare visitors and weekly goals still count only the first clear.
+function chalReplayBtn(box) {
+  if (!chalCleared()) return;
+  var rb = document.createElement('button'); rb.className = 'btn'; rb.id = 'btnChalReplay'; rb.textContent = 'Replay';
+  rb.addEventListener('click', showChalReplay);
+  var pb = $('btnChal'), wrap = document.createElement('div'); wrap.className = 'cbtns';
+  if (pb) wrap.appendChild(pb); wrap.appendChild(rb); box.appendChild(wrap);
+}
+function showChalReplay() {
+  var html = '<p>Play a cleared challenge again to earn more stars.</p><div class="chalList">';
+  CHAL.forEach(function (c, k) {
+    if (!chal.stars[k]) return; var v = chalVariant(k), st = chal.stars[k];
+    html += '<button class="btn chalPick" data-k="' + k + '" aria-label="Challenge ' + (k + 1) + ', ' + st + ' of 3 stars">⚡ ' + (k + 1) + ' · ' + (v ? TWIST[v.twist].name : 'Pick a twist') + ' <span class="cstars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</span></button>';
+  });
+  showInfo('⚡ Replay', html + '</div>', 'Close');
+  [].forEach.call(document.querySelectorAll('#infoBody .chalPick'), function (b) {
+    b.addEventListener('click', function () { $('infoCard').classList.add('hidden'); startChallenge(+b.getAttribute('data-k')); });
+  });
 }
 
 /* --- Expert (a switch on Home, Off by default): chapter ponds without a lesson, from the next pond you start --- */
