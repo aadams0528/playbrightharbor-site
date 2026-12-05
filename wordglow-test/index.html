@@ -751,6 +751,7 @@ const baseTarget = () => level <= 8 ? 30 + 15 * (level - 1) : 135 + 10 * (level 
 // ---------- Challenge levels and Expert (Alan 2026-11-13, from Steph at level 48: "change it up") ----------
 // From level 30 in Endless, every 3rd level is a challenge with one twist and +20 bonus coins.
 // Expert (a switch in Help, Endless only): words need 4+ letters, no starter word pieces on new boards,
+// no word-making help or soft hint (2026-12-04), a full board offers "Try level N again",
 // targets 25% higher, 1.5x level coins. A change takes effect from the next level.
 const CHALLENGE_FROM = 30, CHALLENGE_COINS = 20, EXPERT_KEY = "wb-expert";
 const TWISTS = [
@@ -875,7 +876,8 @@ function wordPiece() {
 let noRescueKey = "";
 const boardKey = () => board.map(row => row.map(v => v ? v.ch : ".").join("")).join("/") + "|" + tray.map(p => p.used ? "-" : p.letters.join("") + ":" + p.cells.join(";")).join(",");   // cells too, so a Rotate counts as a change (Nikola round 12)
 function rescueTray() {
-  if (tut || mode !== "endless" || level < 6 || scanWords(board).length) return false;
+  // Expert gets no rescue swaps: bad choices can fill the board and end the level (Alan 2026-12-04, Steph).
+  if (tut || mode !== "endless" || level < 6 || expertOn() || scanWords(board).length) return false;
   const left = tray.map((p, i) => [p, i]).filter(([p]) => !p.used);
   if (!left.length || left.some(([p]) => helpScore(p) >= minLen())) return false;
   const key = boardKey();
@@ -900,7 +902,7 @@ const resetLevelTally = () => { lvCoins = 0; lvTools = { eraser: 0, shuffle: 0, 
 // The Daily's whole run: each cleared level's coin total and the tools it gave, for one receipt at the end (Cooper round 21, Alan's pick).
 let runLv = [], runTools = { eraser: 0, shuffle: 0, rotate: 0 };
 const resetRunTally = () => { runLv = []; runTools = { eraser: 0, shuffle: 0, rotate: 0 }; };
-const softHintWanted = () => !tut && mode === "endless" && level >= 6 && dryMoves >= SOFT_HINT_MOVES && !scanWords(board).length;
+const softHintWanted = () => !tut && mode === "endless" && level >= 6 && !expertOn() && dryMoves >= SOFT_HINT_MOVES && !scanWords(board).length;
 // After a swap, the new piece's word comes first, so "New piece! It makes a word..." points at it (Muse round 15).
 function hintLine(only = null) { return (only && hintFor([only])) || hintFor(tray); }
 function hintFor(pieces) {
@@ -926,6 +928,8 @@ function freeSlot(t) {
 }
 function helpTray(t) {
   if (tut || mode === "daily") return t;
+  // Expert: sets are dealt as they come, with no word-making swap (Alan 2026-12-04: Steph found it too easy).
+  if (expertOn()) return bombLesson(t);
   // From level 6 (after the help above ends): no dead trays. If no piece in a new set can make any word
   // on the board right now, one is swapped for the best of 20 fresh pieces (plus word-growing ones).
   if (level >= 6 && !t.some(p => !p.used && helpScore(p) >= minLen())) {   // a 3-letter word doesn't count when words need 4+
@@ -1047,16 +1051,17 @@ function seedBoard() {
 }
 const CROWDED_EXTRA = 10, BOARD_BOMBS = 3, ICE_BLOCKS = 4, THAW_PTS = 5;
 
-function newGame(m, replay = false) {
+function newGame(m, replay = false, startLevel = 1) {
   store.set("wb-lv-paid", "");
   defGen++;
   mode = m; levelNewWords = []; resetLevelTally(); resetRunTally(); dropRotGuide(); dryMoves = 0; softHint = null; dailyRunNo = m === "daily" ? dailyNo() : null; dailyRunDay = m === "daily" ? todayKey() : null;
-  track("game_start", { mode });
+  track("game_start", startLevel > 1 ? { mode, retry_level: startLevel } : { mode });
   if (m === "daily" && !store.get("wb-daily-started", false)) { store.set("wb-daily-started", true); track("first_daily_start", { day: daysSinceFirst() }); }
   rng = mode === "daily" ? mulberry(hash("wordblocks-" + todayKey())) : mulberry(Math.floor(Math.random() * 2 ** 31));
   board = Array.from({ length: N }, () => Array(N).fill(null));
   chain = 0; chainMoves = 0; score = 0; shownScore = 0; found = []; movable = null; resetGoals(); erasers = 0; shuffles = 0; toShuffle = 0; erasing = false; rotates = 0; rotating = false; rotPaid = null; over = false; busy = false; level = 1; levelBase = 0; continued = false; levelsSinceAd = 0; expert = store.get(EXPERT_KEY, false); picked = null; lvBonus = { cross: false, grow: false }; glowMemory = []; closeSheet();
   best = Math.max(store.get(mode === "daily" ? "wb-best-daily-" + todayKey() : "wb-best-endless", 0), mode === "daily" ? store.get(DAILY_KEY(), null)?.score || 0 : 0);
+  if (mode === "endless" && startLevel > 1) level = startLevel;   // Expert's "Try level N again" (Alan 2026-12-04)
   tray = [makePiece(), makePiece(), makePiece()];
   tut = mode === "endless" && !store.get("wb-tutorial-done", false) ? { step: 0, phase: "place" } : null;
   if (tut) loadLesson(); else { seedBoard(); tray = helpTray(tray); }
@@ -2813,6 +2818,9 @@ function gameOver() {
   const el = document.getElementById("over");
   const need = target() - levelPts(), close = need <= target() * 0.6;
   const canContinue = !continued;
+  // Expert has no word-making help, so a full board can come from a few bad choices: the level can be
+  // played again from its start instead of going back to level 1 (Alan 2026-12-04, Steph).
+  const retryLv = mode === "endless" && expertOn() && level > 1 ? level : 0;
   // Not while the keep-playing offer is up: that screen is busy and the player may want to carry on.
   const promo = promoFor(canContinue ? "offer" : "over")[0];
   // What tomorrow brings, on the first game over of the day (not beside the keep-playing offer).
@@ -2824,8 +2832,9 @@ function gameOver() {
     ${canContinue ? `<div class="row"><button class="btn ad" id="cont-ad">Keep playing: watch an ad</button><button class="btn ghost-btn" id="cont-coins" ${coins < CONTINUE_COST ? "disabled" : ""}>Keep playing: ${CONTINUE_COST} 🪙</button></div>` : ""}
     <div class="big">${score.toLocaleString()}</div>
     <p>${found.length} word${found.length === 1 ? "" : "s"}${top ? `, best was <b>${top.w.toUpperCase()}</b> for ${top.s}` : ""}</p>
+    ${retryLv ? `<div class="row"><button class="btn" id="retry-lv">Try level ${retryLv} again</button></div>` : ""}
     <div class="row">
-      <button class="btn" id="again">${mode === "daily" ? "Try today again" : "Play again"}</button>
+      <button class="btn${retryLv ? " ghost-btn" : ""}" id="again">${mode === "daily" ? "Try today again" : retryLv ? "Start at level 1" : "Play again"}</button>
       <button class="btn ghost-btn" id="copy">Share result</button>
       ${mode === "daily" ? `<button class="btn ghost-btn" id="endlessbtn">Play Endless levels</button>` : `<button class="btn ghost-btn" id="todaybtn">Play Daily Board</button>`}
     </div>
@@ -2836,6 +2845,7 @@ function gameOver() {
   el.hidden = false;
   if (promo) BHPromo.wire(el, "over");
   document.getElementById("again").onclick = () => newGame(mode);
+  if (retryLv) document.getElementById("retry-lv").onclick = () => newGame(mode, false, retryLv);
   if (canContinue) {
     document.getElementById("cont-ad").onclick = () => watchAd(keepPlaying);
     document.getElementById("cont-coins").onclick = () => { if (spendCoins(CONTINUE_COST)) keepPlaying(); };
@@ -3236,7 +3246,7 @@ const AD_UNITS = {
 // Shown at the bottom of Help so players and reviewers can quote it. Keep in step with versionName (Android) and MARKETING_VERSION (iOS).
 const APP_VERSION = "1.3.2";
 // Filled in by the build with the commit and build time, so testers can tell builds apart.
-const BUILD_STAMP = "eec4a7b 2026-12-03 12:37Z";
+const BUILD_STAMP = "5102b58 2026-12-05 00:07Z";
 let adsReady = false;
 
 // Test builds say which ad step failed, so a tester can report it; store builds stay quiet.
@@ -3379,7 +3389,7 @@ function renderExpertHelp() {
   if (!box) return;
   const on = store.get(EXPERT_KEY, false);
   box.innerHTML = `<button type="button" class="btn plain" id="expert-toggle" aria-pressed="${on}">🔥 Expert mode: <b>${on ? "On" : "Off"}</b></button>
-    <p class="expert-note">Endless only. Words need 4+ letters, boards start with no word pieces, levels need 25% more points, and you earn 1.5x coins. The "Long words only" challenge becomes "Combos pay triple", since every word is already long. ${on === expert ? "" : "Starts with your next level."}</p>`;
+    <p class="expert-note">Endless only. Words need 4+ letters, no pieces are swapped in to help, levels need 25% more points, and you earn 1.5x coins. If the board fills, you can try that level again. The "Long words only" challenge becomes "Combos pay triple", since every word is already long. ${on === expert ? "" : "Starts with your next level."}</p>`;
   document.getElementById("expert-toggle").onclick = () => {
     store.set(EXPERT_KEY, !on); track("expert_toggle", { on: !on, level });
     if (over || tut) expert = !on;   // nothing in play: applies at once
