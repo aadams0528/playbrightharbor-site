@@ -736,7 +736,7 @@ const pick = arr => arr[Math.floor(rng() * arr.length)];
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
                 set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (!LOCAL_ONLY.test(k)) window.BHCloud?.changed(); } };
 // Kept on this phone only, never in the cloud save: daily free-ad allowance, session count, promo snooze, delivered purchases.
-const LOCAL_ONLY = /^wb-(free-ads-|sessions$|promo-|granted-tx$|remind$|tmr-over$|week-seen$|deco-greet$|analytics-ok$|first-launch-sent$)/;   // the reminder is per phone (its permission is), and so is the analytics consent
+const LOCAL_ONLY = /^wb-(free-ads-|sessions$|promo-|granted-tx$|remind$|tmr-over$|tmr-lv$|week-seen$|deco-greet$|analytics-ok$|first-launch-sent$)/;   // the reminder is per phone (its permission is), and so is the analytics consent
 // Analytics events wait here until the consent step has switched analytics on (see track and initAds).
 // Declared up here because the game logs its first events (game_start) while the page is still starting.
 let analyticsState = "waiting";   // "waiting" | "on" | "off"
@@ -2635,6 +2635,11 @@ function levelUp() {
     if (store.get("wb-lv-paid", "") !== paidKey) { addCoins(earned + msCoins); store.set("wb-lv-paid", paidKey); }
     const nt = mode === "endless" ? nextTwist() : null;
     const nextLine = nt ? `<p class="next-chal">⚡ <b>Next: challenge level ${level + 1}</b> · +${CHALLENGE_COINS} 🪙<br>${nt.text}</p>` : "";
+    // New players who stop after a few levels never reached a game over or the Daily result, so they never saw
+    // "come back tomorrow" or the welcome gift (weekly stats 2026-12-07: 0 of 22 came back). On the first day,
+    // from level 2, the level card shows it once (studio return-hook rule).
+    const tmrLv = mode === "endless" && level >= 2 && !nextLine && !quick && daysSinceFirst() === 0 && store.get("wb-tmr-lv", null) !== dayKey() ? tomorrowLine() : "";
+    if (tmrLv) { store.set("wb-tmr-lv", dayKey()); track("tomorrow_shown", { where: "level", level }); }
     // One settled receipt (Cooper round 19-20): everything this level paid as one coin total, the tools it gave
     // on one line, and the breakdown folded away under "See how you earned it" for anyone who wants it.
     const total = earned + msCoins + lvCoins, tools = Object.keys(TOOL_NAME).filter(t => lvTools[t] > 0).map(t => `+${lvTools[t]} ${TOOL_NAME[t]}${lvTools[t] > 1 ? "s" : ""}`);
@@ -2645,7 +2650,7 @@ function levelUp() {
     openSheet(`<h3>Level ${level} complete!</h3><div class="receipt"><div class="rc-total"><span class="count">+${total} 🪙</span><span class="rc-sub">earned this level</span></div>
       ${toolRow ? `<p class="rc-tools">🧰 ${toolRow}</p>` : ""}
       <details class="rc-more"><summary>See how you earned it</summary><ul class="earned">${parts.map(l => `<li>${l}</li>`).join("")}</ul>
-      ${lastWord.length ? `<p class="rc-h">Your last word</p><ul class="earned small">${lastWord.map(l => `<li>${l.trim()}</li>`).join("")}</ul>` : ""}</details></div>${newWordsRecap()}${nextLine}${dailyIntro ? `<p class="daily-intro">☀️ <b>Today's Daily Board</b> is ready: the same pieces for everyone, 3 levels, then share your score. Your game here stays saved.</p>` : ""}<div class="btns"><button class="btn" id="next">Next level</button>${dailyIntro ? `<button class="btn plain" id="todaydaily">☀️ Try today's Daily Board</button>` : ""}<button class="btn plain ad" id="dbl">Watch an ad: get +${earned} more 🪙</button></div>`, true);
+      ${lastWord.length ? `<p class="rc-h">Your last word</p><ul class="earned small">${lastWord.map(l => `<li>${l.trim()}</li>`).join("")}</ul>` : ""}</details></div>${newWordsRecap()}${nextLine}${tmrLv ? `<p class="tomorrow">${tmrLv}</p>` : ""}${dailyIntro ? `<p class="daily-intro">☀️ <b>Today's Daily Board</b> is ready: the same pieces for everyone, 3 levels, then share your score. Your game here stays saved.</p>` : ""}<div class="btns"><button class="btn" id="next">Next level</button>${dailyIntro ? `<button class="btn plain" id="todaydaily">☀️ Try today's Daily Board</button>` : ""}<button class="btn plain ad" id="dbl">Watch an ad: get +${earned} more 🪙</button></div>`, true);
     // A card reopened at start-up is built before the meanings load: fill them in once they arrive, as long as this
     // same card is still open (Muse rounds 20 and 21: a reload on a Daily card restarts the game twice, so the old
     // defGen check dropped the refill). The card is matched by its own mark, not by defGen.
@@ -2832,7 +2837,7 @@ function gameOver() {
   const promo = promoFor(canContinue ? "offer" : "over")[0];
   // What tomorrow brings, on the first game over of the day (not beside the keep-playing offer).
   const tmr = !canContinue && store.get("wb-tmr-over", null) !== dayKey() ? tomorrowLine() : "";
-  if (tmr) store.set("wb-tmr-over", dayKey());
+  if (tmr) { store.set("wb-tmr-over", dayKey()); track("tomorrow_shown", { where: "over", level }); }
   el.innerHTML = `<div>
     <h2>${close ? "So close!" : "Board full"}</h2>
     <p>${close ? `Only <b>${need} points</b> from level ${level + 1}` : `You reached <b>level ${level}</b>`}</p>
@@ -3251,9 +3256,9 @@ const AD_UNITS = {
   ios:     { rewarded: "ca-app-pub-7780493483551677/6278655159", interstitial: "ca-app-pub-7780493483551677/3188533949" },
 };
 // Shown at the bottom of Help so players and reviewers can quote it. Keep in step with versionName (Android) and MARKETING_VERSION (iOS).
-const APP_VERSION = "1.3.3";
+const APP_VERSION = "1.3.4";
 // Filled in by the build with the commit and build time, so testers can tell builds apart.
-const BUILD_STAMP = "e40e557 2026-12-06 05:30Z";
+const BUILD_STAMP = "905d2a9 2026-12-07 14:40Z";
 let adsReady = false;
 
 // Test builds say which ad step failed, so a tester can report it; store builds stay quiet.
@@ -3377,6 +3382,7 @@ async function setReminder(on) {
 }
 function maybeAskReminder() {
   if (!Notes || store.get(REMIND_KEY, null) || !document.getElementById("modal").hidden || tut) return;
+  track("reminder_ask_shown", { level });
   openSheet(`<h3>🔔 Want a daily reminder?</h3><p>We'll send one short note a day, around this time, when today's Daily Board is ready. Only on days you haven't played yet.</p><p>You can turn it off any time in Help.</p>
     <div class="btns"><button class="btn" id="rm-yes">Yes, remind me</button><button class="btn plain" id="rm-no">No thanks</button></div>`);
   document.getElementById("rm-yes").onclick = () => { closeSheet(); setReminder(true); };
@@ -3428,7 +3434,10 @@ function track(name, params = {}) {
   try {
     if (!window.Capacitor?.isNativePlatform?.() || analyticsState === "off") return;
     if (analyticsState === "waiting") { if (pendingEvents.length < 60) pendingEvents.push([name, params]); return; }
-    window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({ name, params });
+    // Numbers and true/false go as text: on Android the plugin hands whole numbers over as int and true/false as
+    // boolean, which Firebase drops, so "step" and "level" arrived as (not set) (weekly stats 2026-12-07).
+    const p = {}; for (const k in params) p[k] = typeof params[k] === "number" || typeof params[k] === "boolean" ? String(params[k]) : params[k];
+    window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({ name, params: p });
   } catch {}
 }
 function analyticsReady(on) {
