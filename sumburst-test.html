@@ -1264,11 +1264,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&!mu
 // Analytics starts switched off in the apps and turns on only after the consent step (see initAds). Events from a
 // brand-new install's first minutes (the lessons, level 1) used to be logged before that and lost (found in Wordglow
 // and Color Rivers, 2026-11-26). They now wait here and are sent once analytics is on, or dropped if the player says no.
+// The Firebase plugin hands whole numbers and true/false to Android as int and boolean, which Firebase Analytics
+// silently drops (it takes only text, long and double), so step and level came back "(not set)". Send them as text.
+const fbParams=p=>Object.fromEntries(Object.entries(p||{}).map(([k,v])=>[k,typeof v==='number'||typeof v==='boolean'?String(v):v]));
 function track(name,params={}){
   try{
     if(window.Capacitor?.isNativePlatform?.()&&analyticsState!=='off'){
       if(analyticsState==='waiting'){if(pendingEvents.length<60)pendingEvents.push([name,params])}
-      else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params});
+      else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params:fbParams(params)});
     }
   }catch{}
   try{window.gtag?.('event',name,params)}catch{}
@@ -1282,7 +1285,7 @@ function analyticsReady(on){
   const fb=window.Capacitor?.Plugins?.FirebaseAnalytics;
   // Our own once-per-install event, so new players are counted even if Firebase's own first_open was missed.
   if(!store.get('nb-first-launch-sent',false)){store.set('nb-first-launch-sent',true);try{fb?.logEvent({name:'first_launch',params:{}})}catch{}}
-  waiting.forEach(([name,params])=>{try{fb?.logEvent({name,params})}catch{}});
+  waiting.forEach(([name,params])=>{try{fb?.logEvent({name,params:fbParams(params)})}catch{}});
 }
 let sessionStart=Date.now(),sessionEnded=false;
 const sessionsPlayed=store.get('nb-sessions',0)+1;store.set('nb-sessions',sessionsPlayed);
