@@ -1127,12 +1127,15 @@ let sessT0=Date.now(),sessDone=0;
 // first minutes of a brand-new install used to be lost because they were logged before that (studio fix, Wordglow #120).
 // They now wait here and are sent once analytics is on, or dropped if the player said no.
 let analyticsState="waiting";const pendingEvents=[]; /* "waiting" | "on" | "off" */
+/* Numbers and true/false go to Firebase as text: on Android the plugin hands whole numbers over as int and true/false as
+   boolean, which Firebase drops, so they arrived as "(not set)" (studio fix, Sumburst #54 and Wordglow #130). */
+const fbParams=p=>Object.fromEntries(Object.entries(p||{}).map(([k,v])=>[k,typeof v==="number"||typeof v==="boolean"?String(v):v]));
 function track(name,params={}){
   if(name==="puzzle_done")sessDone++;
   try{S.ev=S.ev||{};S.ev[name]=(S.ev[name]||0)+1;save()}catch(e){}
   try{if(window.Capacitor?.isNativePlatform?.()&&analyticsState!=="off"){
     if(analyticsState==="waiting"){if(pendingEvents.length<60)pendingEvents.push([name,params])}
-    else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params}).catch(()=>{})}}catch(e){}
+    else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params:fbParams(params)}).catch(()=>{})}}catch(e){}
   try{window.gtag&&gtag("event",name,params)}catch(e){}
 }
 // Phone-only flags (plain localStorage, never in the cloud save): the consent answer is per phone, first_launch per install.
@@ -1143,8 +1146,8 @@ function analyticsReady(on){
   console.info(`Analytics ${on?"on":"off"} after ${(performance.now()/1000).toFixed(1)}s; ${waiting.length} early events ${on?"sent":"dropped"}`);
   if(!on)return;
   /* our own once-per-install event, so new players are counted even if Firebase's first_open was missed */
-  if(!lsGet("whenly-first-launch-sent")){lsSet("whenly-first-launch-sent");window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name:"first_launch",params:{day:S.firstDay==null?0:dayNum()-S.firstDay}}).catch(()=>{})}
-  waiting.forEach(([n,p])=>window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name:n,params:p}).catch(()=>{}));
+  if(!lsGet("whenly-first-launch-sent")){lsSet("whenly-first-launch-sent");window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name:"first_launch",params:fbParams({day:S.firstDay==null?0:dayNum()-S.firstDay})}).catch(()=>{})}
+  waiting.forEach(([n,p])=>window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name:n,params:fbParams(p)}).catch(()=>{}));
 }
 // Where players stop (keep-playing plan, Nov 12): one session_end each time the app goes to the background.
 document.addEventListener("visibilitychange",()=>{
