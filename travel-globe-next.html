@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex, nofollow">
-<!-- Tripsake v0.34.2 (sample trips wording, my-photos button, covers) -->
+<!-- Tripsake v0.34.3 (Finding your trips card) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060a14">
@@ -1661,7 +1661,7 @@ function renderBody(){
     h += `<p class="note" style="margin:0 4px">Tripsake keeps smaller copies of your photos for your stories. Keep your originals in your photo library.${(() => { const ps = store.get("persisted", null); if (IN_APP || ps === null || !REAL_TRIPS.length) return ""; return ps ? " <b>Kept safe on this device:</b> the browser has agreed not to clear them." : isIOS() ? " On iPhone, Safari can clear a website's photos after a few weeks unused. <b>Put Tripsake on your Home Screen</b> (Share, then Add to Home Screen) so iPhone keeps them, and save a backup." : " This browser may clear them if space runs low, so save a backup now and then."; })()}${imgStoreOK ? "" : " <b>Photos can't be stored in this browser, so new photos last for this visit only.</b>"}</p>`;
     });
   }
-  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.34.2${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
+  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.34.3${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
   b.innerHTML = h; watchFirst(); try { quietSync(); } catch(e){}
 }
 const firstRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (typeof sheetPos !== "undefined" && sheetPos === "half") halfAgain(); }) : null;
@@ -2330,17 +2330,17 @@ async function nativeImport(){ if (NATIVE_BUSY) return; const PL = PHOTOLIB(), p
     if (st !== "authorized" && st !== "limited"){ say(libAskHTML("none")); return; }
     loadState.limited = st === "limited"; loadState.native = true;
     const [a, b] = periodRange(), files = []; let off = 0, seen = 0, more = true;
-    say(`<b style="color:var(--ink)">Looking through your photos…</b>`);
+    say(`<b style="color:var(--ink)">Looking through your photos…</b>`); readCard("Finding your trips…", 0, 0, "Finding the photos from that time. Keep Tripsake open.");
     while (more){ const r = await PL.getLibrary({offset:off, limit:300, includeImages:true, includeVideos:false, includeCloudData:true, thumbnailWidth:0, thumbnailHeight:0});
       const list = (r && r.assets) || []; off += list.length; more = !!(r && r.hasMore) && list.length > 0; let older = false;
       for (const x of list){ seen++; const t = x.creationDate ? Date.parse(x.creationDate) : NaN; if (!isFinite(t)) continue; if (t > b) continue; if (t < a){ older = true; break; } /* newest first: past the start of the period, stop */
         const name = String(x.fileName || "photo").replace(/\.(heic|heif|png|dng)$/i, "") .replace(/\.jpe?g$/i, "") + ".jpg";
         const f = new File([], name, {type:"image/jpeg", lastModified:t}); NATIVE.set(f, {id:x.id, t, lat:isFinite(x.latitude) ? x.latitude : undefined, lon:isFinite(x.longitude) ? x.longitude : undefined}); files.push(f); }
-      if (older) break; say(`<b style="color:var(--ink)">Looking through your photos… ${plural(files.length, "photo")} from that time so far</b>`); await new Promise(r => setTimeout(r, 0)); }
+      if (older) break; say(`<b style="color:var(--ink)">Looking through your photos… ${plural(files.length, "photo")} from that time so far</b>`); readCard("Finding your trips…", 0, 0, `${plural(files.length, "photo")} from that time so far. Keep Tripsake open.`); await new Promise(r => setTimeout(r, 0)); }
     if (!files.length){ say(loadState.memDay ? `<b style="color:var(--ink)">No photos from that day.</b> Check the date and try again.${loadState.limited ? " " + libAskHTML("some") : ""}` : `<b style="color:var(--ink)">No photos from that time period.</b> Try a longer time period.${loadState.limited ? " " + libAskHTML("some") : ""}`); return; }
     files.reverse(); await processFiles(files);
   } catch(e){ say(`<b style="color:var(--ink)">Your photos couldn't be read just now.</b> Try again, or open <b>More help and other ways</b> and pick them yourself.`); }
-  finally { NATIVE_BUSY = false; } }
+  finally { NATIVE_BUSY = false; if (!SAVING) hideSaveCard(); } }
 /* what to say when Tripsake can see none, or only some, of your photos */
 function libAskHTML(kind){ return kind === "none" ? `<b style="color:var(--ink)">Tripsake can't see your photos yet.</b> To let it, tap Change in Settings, then Photos, then <b>Full Access</b>. Your photos stay on this device.<div class="row-btns" style="margin:8px 0 0"><button class="btn primary" data-open-settings>Change in Settings</button><button class="btn" data-ld-file>Pick photos myself</button><input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></div>`
   : `<span>You let Tripsake see only some of your photos, so only those are used.</span> <button class="linkbtn" data-open-settings>Change in Settings</button>`; }
@@ -2349,7 +2349,7 @@ async function processFiles(files){
   if (loadState.homeMem && $("#ldAsTrip") && $("#ldAsTrip").checked) loadState.homeMem = false; /* a night in a hotel near home: a trip, by choice */
   loadState.lastFiles = files; READING = true; try {
   for (const f of files){
-    i++; if (i === 1 || i % 5 === 0 || i === files.length){ { const pc = Math.round(i / files.length * 100); prog.innerHTML = `<b style="color:var(--ink)">Reading ${i.toLocaleString()} of ${plural(files.length, "photo")}… ${pc}%</b><div class="ldbar"><i style="width:${pc}%"></i></div>`; } await new Promise(r => setTimeout(r, 0)); }
+    i++; if (i === 1 || i % 5 === 0 || i === files.length){ { const pc = Math.round(i / files.length * 100); prog.innerHTML = `<b style="color:var(--ink)">Reading ${i.toLocaleString()} of ${plural(files.length, "photo")}… ${pc}%</b><div class="ldbar"><i style="width:${pc}%"></i></div>`; readCard("Finding your trips…", i, files.length, `${i.toLocaleString()} of ${plural(files.length, "photo")} checked for where and when they were taken. Nothing is uploaded.`); } await new Promise(r => setTimeout(r, 0)); }
     let ex = {}, bad = false; try { ex = await readExif(f) || {}; } catch(e){ bad = true; }
     const t = ex.t || f.lastModified;
     if (loadState.sample && !loadState.quick) await new Promise(r => setTimeout(r, 25)); // the sample set reads at a pace you can see (one-tap adds skip the wait)
@@ -2358,7 +2358,7 @@ async function processFiles(files){
     if (!isFinite(ex.lat)){ why.push({file:f, msg:`${nm(f)}: ${ex.t ? `taken ${new Date(t).toLocaleString("en-US", {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"})}, but has no location` : bad ? "couldn't be read. The file may be damaged or not a photo" : "no camera data (Exif) found, so no date or location. Screenshots, edited copies and some messaging apps remove it"}`}); noLoc++; if (noLocNames.length < 6) noLocNames.push(f.name || "a photo"); if (ex.t) noLocPts.push({file:f, t}); noLocAll.push({file:f, t:ex.t || null, name:nm(f), kind:ex.t ? "nogps" : bad ? "bad" : "noexif"}); continue; }
     pts.push({file:f, lat:ex.lat, lon:ex.lon, t});
   }
-  } finally { READING = false; }
+  } finally { READING = false; hideSaveCard(); }
   pts.sort((x, y) => x.t - y.t);
   if (loadState.homeMem && !loadState.sample){ const rh = store.get("realHome", null); if (!(rh && isFinite(rh.lat)) && pts.some(p => !p.atHome)){ /* no home set yet: ask whether this is a trip or a memory close to home, and only ask for home if it's a memory (Alan 11-14) */
     loadState.memPending = {pts, noLoc, noLocNames, noLocPts, outside, total:files.length, why, noLocAll, title:(($("#ldManTitle") || {}).value || "").trim()}; openMemAsk(); return; } }
@@ -2708,6 +2708,10 @@ async function dupeScan(t, existing){ const lo = new Date(new Date(t.start).getT
 function saveCard(done, total){ let el = document.getElementById("saving"); if (!el){ el = document.createElement("div"); el.id = "saving"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); document.body.appendChild(el); }
   const pc = total ? Math.min(100, Math.round(done / total * 100)) : 0;
   el.innerHTML = `<div class="gcard"><div class="gspin" aria-hidden="true"></div><h3>Saving your ${loadState && loadState.homeMem ? "memory" : "trips"}…</h3><div class="spct">${pc}%</div><div class="ldbar"><i style="width:${pc}%"></i></div><p>${total ? `${done.toLocaleString()} of ${plural(total, "photo")} saved` : "Getting your photos ready"}. Keep Tripsake open; it finishes by itself.</p></div>`; }
+function readCard(title, done, total, note){ if (loadState && loadState.quick) return; /* a big card in the middle of the screen the moment photos start loading, so nobody hunts for the progress line (Alan 12-13) */
+  let el = document.getElementById("saving"); if (!el){ el = document.createElement("div"); el.id = "saving"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); document.body.appendChild(el); }
+  const pc = total ? Math.min(100, Math.round(done / total * 100)) : 0;
+  el.innerHTML = `<div class="gcard"><div class="gspin" aria-hidden="true"></div><h3>${title}</h3>${total ? `<div class="spct">${pc}%</div><div class="ldbar"><i style="width:${pc}%"></i></div>` : `<div class="ldbar busy"><i></i></div>`}<p>${note}</p></div>`; }
 function hideSaveCard(){ const el = document.getElementById("saving"); if (el) el.remove(); }
 async function addRealTrips(){ if (SAVING) return; reviewSave(); /* read every tick and name now: the sheet may change while photos save */
   const L = loadState; const pick = L.trips.map((t, i) => ({t, i})).filter(({t}) => t.keep);
