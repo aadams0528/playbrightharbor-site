@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta name="robots" content="noindex, nofollow">
-<!-- Tripsake v0.34.0 (simpler for everyone, round 68) -->
+<!-- Tripsake v0.34.1 (round 69 fixes) -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#060a14">
@@ -1355,7 +1355,7 @@ function statDefs(){
     {k:"places", label:"Places", v:places, tab:"trips"},
     {k:"photos", label:"Photos", v:TRIPS.reduce((a, t) => a + stopsOf(t).reduce((b, x) => b + x.photos.length, 0), 0) + snapPhotos(), tab:"trips"},
     {k:"trips", label:"Trips", v:TRAVEL().length, tab:"trips"},
-    {k:"miles", label:"Miles", v:(miles/1000).toFixed(0) + "k", tab:"trips"},
+    {k:"miles", label:"Miles", v:miles >= 1000 ? (miles/1000).toFixed(0) + "k" : miles.toLocaleString(), tab:"trips"}, /* never "0k" (Muse r69) */
     {k:"hikes", label:"Hike km", v:Math.round(hikes.reduce((a, x) => a + x.km, 0)), tab:"collections", col:"hike", color:catColor("hike")},
     {k:"golf", label:"Golf courses", v:golfCounts().played, tab:"collections", col:"golf", color:catColor("golf")},
     ...CATS.filter(c => c.k !== "golf").map(c => ({k:c.k, label:SHORT[c.k] || c.label, v:collectionItems(c.k).length, tab:"collections", col:c.k, color:catColor(c.k)}))
@@ -1398,11 +1398,11 @@ function openAddMenu(more){ const row = (attr, icon, t, sub) => `<button class="
     ${row("data-home-mem", "🏠", "A day near home", "A night out, a birthday, a ball game. Kept like a trip, but not counted as travel")}
     ${row("data-add-memory", "✦", "A favorite spot", "A meal, a view, a hike. With or without a photo")}
     ${row("data-bucket-add", "◌", "A place I want to visit", "Goes on your bucket list")}
-    ${row("data-add-manual", "✎", "A trip with no photos", "Type in the places yourself")}</div>`, "add");
+    ${row("data-add-manual", "✎", "One trip from photos I pick", "Every photo you choose goes into one trip, whatever its date")}</div>`, "add");
   openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Add")}
     <button class="btn primary ldgo" data-load-photos>Add photos from a trip</button>
     <p class="ldhow" style="margin:0">We find the trips and places in your photos. Nothing is uploaded.</p>
-    ${row("data-add-more", "＋", "Something else…", "A day near home, a favorite spot, a place to visit, a trip with no photos")}
+    ${row("data-add-more", "＋", "Something else…", "A day near home, a favorite spot, a place to visit, one trip from photos you pick")}
     ${onceNote("addMenu", `<p class="note" style="margin:0">To add photos to a trip you already have, open the trip and tap <b>Add photos</b>.</p>`)}</div>`, "add"); }
 // Layers: what shows on the globe, and the globe's style, in one place
 function openLayers(){ openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Show on globe")}${onceNote("layers", `<p class="note" style="margin:0">Choose what shows on the globe. Tap a row to show or hide it.</p>`)}<div class="layerlist" id="layers"></div>
@@ -1472,7 +1472,7 @@ function yearTrip(y){ const list = TRIPS.filter(t => t.real && !t.homeMem && Str
 function yearHTML(){ const y = yearOf(); if (!y || store.get("yearHidden", 0) === y) return ""; const t = yearTrip(y); if (!t) return "";
   const miles = t.trips.reduce((a, u) => a + tripMiles(u), 0), places = new Set(t.trips.flatMap(u => stopsOf(u).map(s => stopName(s)))).size, c = tripCover(t.trips[0]);
   return `<div class="otdhero"><img src="${photoLazy(c.scene, c.id, 960, 480)}" alt=""><button class="x" data-year-hide aria-label="Hide your year">✕</button>
-    <div class="c"><small>Your year on the globe</small><h3>${esc(t.title)}</h3><p>${plural(t.trips.length, "trip")} · ${plural(places, "place")} · ${miles.toLocaleString()} miles</p>
+    <div class="c"><small>Your year on the globe</small><h3>${esc(t.title)}</h3><p>${plural(t.trips.length, "trip")} · ${plural(places, "place")}${miles ? ` · ${plural(miles, "mile")}` : ""}</p>
     <div class="row-btns"><button class="btn primary" data-replay="${t.id}">▶ Watch my year</button><button class="btn" data-year-video="${t.id}">🎬 Make a shareable video</button></div></div></div>`; }
 /* Monthly recap (Alan 11-19, Muse r34): in the first week of a month, one calm card for last month: its trips and memories as one short story, and a postcard. No streaks, no counts to keep up */
 let MONTH_TRIP = null;
@@ -1661,7 +1661,7 @@ function renderBody(){
     h += `<p class="note" style="margin:0 4px">Tripsake keeps smaller copies of your photos for your stories. Keep your originals in your photo library.${(() => { const ps = store.get("persisted", null); if (IN_APP || ps === null || !REAL_TRIPS.length) return ""; return ps ? " <b>Kept safe on this device:</b> the browser has agreed not to clear them." : isIOS() ? " On iPhone, Safari can clear a website's photos after a few weeks unused. <b>Put Tripsake on your Home Screen</b> (Share, then Add to Home Screen) so iPhone keeps them, and save a backup." : " This browser may clear them if space runs low, so save a backup now and then."; })()}${imgStoreOK ? "" : " <b>Photos can't be stored in this browser, so new photos last for this visit only.</b>"}</p>`;
     });
   }
-  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.34.0${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
+  if (tab === "more") h += `<div class="foot">Tripsake prototype v0.34.1${PRACTICE ? " · practice profile (this tab only)" : ""} · sample data · photos are drawn placeholders · place names from GeoNames (CC BY 4.0)</div>`;
   b.innerHTML = h; watchFirst(); try { quietSync(); } catch(e){}
 }
 const firstRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (typeof sheetPos !== "undefined" && sheetPos === "half") halfAgain(); }) : null;
@@ -2226,12 +2226,12 @@ let loadState = null;
 function openLoader(){ document.body.classList.remove("walk");
   loadState = {period:"all", from:"", to:""};
   /* Alan 12-13: "Add photos from a trip" first, then one plain question. All my photos comes first, so the big first pull that finds every trip is one tap */
-  const pick = (k, icon, t, sub, file) => file ? `<label class="morerow big ldpick" for="ldFiles" data-ld-pick="${k}" style="cursor:pointer"><div class="flag ring" style="color:var(--lit-soft);border-color:var(--lit-soft)">${icon}</div><div class="txt"><div class="t">${t}</div><div class="s">${sub}</div></div></label>` : `<button class="morerow big ldpick" data-ld-pick="${k}"><div class="flag ring" style="color:var(--lit-soft);border-color:var(--lit-soft)">${icon}</div><div class="txt"><div class="t">${t}</div><div class="s">${sub}</div></div></button>`;
-  openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Add photos from a trip")}<div class="steps">Step 1 of 3</div>
+  const pick = (k, icon, t, sub, file) => `<button class="morerow big ldpick" data-ld-pick="${k}"${file ? " data-ld-file" : ""}><div class="flag ring" style="color:var(--lit-soft);border-color:var(--lit-soft)">${icon}</div><div class="txt"><div class="t">${t}</div><div class="s">${sub}</div></div></button>`;
+  openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Add photos from a trip")}<div class="steps">Step 1 of 3</div><p class="ldfound" style="margin:0">Which photos?</p>
     ${NATIVE_LIB ? pick("all", "🌍", "All my photos", "Finds every trip in your photo library") : pick("all", "🌍", "All my photos", "Finds every trip. In the picker, select all your photos", true)}
     ${pick("dates", "📅", "Photos from certain dates", "Like last summer, or one year")}
     <div id="ldCustom" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="l" for="ldFrom">From</label><input type="date" id="ldFrom"></div><div><label class="l" for="ldTo">To</label><input type="date" id="ldTo"></div>
-      <div style="grid-column:1 / -1;display:flex">${NATIVE_LIB ? `<button class="btn primary ldgo" data-ld-native style="flex:1">Get my photos</button>` : `<label class="btn primary ldgo" for="ldFiles" style="cursor:pointer;flex:1">Choose photos</label>`}</div></div>
+      <div style="grid-column:1 / -1;display:flex">${NATIVE_LIB ? `<button class="btn primary ldgo" data-ld-native style="flex:1">Get my photos</button>` : `<button class="btn primary ldgo" data-ld-file style="flex:1">Choose photos</button>`}</div></div>
     ${pick("few", "▦", "Just a few photos", "For one trip", true)}
     <input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden>
     ${NATIVE_LIB ? `<p class="ldhow" style="margin:0">Tripsake looks through your photos and finds the trips. Nothing is uploaded.</p>` : `<p class="ldhow" style="margin:0">On iPhone, tap <b>Options</b> at the top of the picker and turn on <b>Location</b>, or the trips can't be placed. Nothing is uploaded.</p>`}
@@ -2255,11 +2255,11 @@ function startGetting(){ if (PICKED || GET_T) return; const pg = $("#ldProg"); i
     ov.innerHTML = `<div class="gcard"><div class="gspin" aria-hidden="true"></div><h3>Bringing in your photos…</h3><p class="gtime">${sec >= 2 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "&nbsp;"}</p><p>Your phone hands the photos over first, and downloads any that are only in iCloud. With lots of photos this takes a little while. It isn't stuck.</p><button class="btn" data-get-stop>Stop waiting</button></div>`; };
   draw(); GET_T = setInterval(draw, 1000); }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-get-stop]")){ stopGetting(); PICKED = true; const pg = $("#ldProg"); if (pg) pg.innerHTML = "If the photos never arrived, tap <b>Choose photos</b> again. With hundreds of photos, try 50 to 100 at a time."; } });
-document.addEventListener("cancel", e => { if (e.target && e.target.id === "ldFiles"){ stopGetting(); const pg = $("#ldProg"); if (pg && /Getting your photos/.test(pg.textContent)) pg.textContent = ""; } }, true);
-document.addEventListener("click", e => { const lb = e.target.closest && e.target.closest("label"); if (!lb || !(lb.querySelector("#ldFiles") || lb.htmlFor === "ldFiles")) return; let opened = false; PICKED = false; stopGetting(); const back = () => { window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", vis); setTimeout(startGetting, 400); }; const vis = () => { if (document.visibilityState === "visible") back(); }; const on = () => { if (opened) return; opened = true; window.addEventListener("focus", back); document.addEventListener("visibilitychange", vis); setTimeout(() => { if (opened) startGetting(); }, 4000); };
+document.addEventListener("cancel", e => { if (e.target && e.target.id === "ldFiles"){ { const b = openLoader.back; if (b && b.isConnected) try { b.focus(); } catch(er){} } /* back on the choice you made (Cooper r69) */ stopGetting(); const pg = $("#ldProg"); if (pg && /Getting your photos/.test(pg.textContent)) pg.textContent = ""; } }, true);
+document.addEventListener("click", e => { const fb = e.target.closest && e.target.closest("[data-ld-file]"); const lb = fb || (e.target.closest && e.target.closest("label")); if (!lb || !(fb || lb.querySelector("#ldFiles"))) return; if (fb && !datesOK()) return; if (fb){ openLoader.back = fb; const inp = document.getElementById("ldFiles"); if (inp) inp.click(); } /* real buttons, so Tab reaches every photo choice (Cooper r69) */ let opened = false; PICKED = false; stopGetting(); const back = () => { window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", vis); setTimeout(startGetting, 400); }; const vis = () => { if (document.visibilityState === "visible") back(); }; const on = () => { if (opened) return; opened = true; window.addEventListener("focus", back); document.addEventListener("visibilitychange", vis); setTimeout(() => { if (opened) startGetting(); }, 4000); };
   window.addEventListener("blur", on, {once:true}); document.addEventListener("visibilitychange", on, {once:true});
   if (isIOS()){ opened = true; setTimeout(startGetting, 700); } /* the iPhone picker is a sheet over the page and often sends no blur: start the wait now; it stays hidden behind the picker until the picker closes */
-  setTimeout(() => { window.removeEventListener("blur", on); document.removeEventListener("visibilitychange", on); const pg = $("#ldProg"), inp = $("#ldFiles"); if (!opened && !PICKED && !(inp && inp.files && inp.files.length) && pg && !pg.textContent.trim()) pg.innerHTML = `No photo picker opened? Some browsers block it on this page. Try <b>sample photos</b>, or ${isIOS() && /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent) ? "open this page in Safari" : "reload the page and try again"}.`; }, 2000); }, true);
+  setTimeout(() => { window.removeEventListener("blur", on); document.removeEventListener("visibilitychange", on); const pg = $("#ldProg"), inp = $("#ldFiles"); if (!opened && !PICKED && !(inp && inp.files && inp.files.length) && pg && !pg.textContent.trim()) pg.innerHTML = `No photo picker opened? Some browsers block it on this page. Try <button class="lnk" data-sample-photos data-quick>sample photos</button>, or ${isIOS() && /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent) ? "open this page in Safari" : "reload the page and try again"}.`; }, 2000); }, true);
 function openHomeMem(){
   loadState = {period:"all", from:"", to:"", manual:true, homeMem:true};
   openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("A memory close to home")}<div class="steps">A night out, a birthday, a ball game</div>
@@ -2270,7 +2270,7 @@ function openHomeMem(){
     ${NATIVE_LIB ? `<div><label class="l" for="ldMemDay">Which day?</label><input type="date" id="ldMemDay" value="${(() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })()}"></div>
     <button class="btn primary ldgo" data-ld-native>Get that day's photos</button>
     <p class="note" style="margin:0">Photos from that day and night (until 6 in the morning) are used. Photos without a location are placed at home.</p>
-    <details class="ldtips"><summary>Other ways</summary><div class="row-btns" style="margin:6px 0 0"><label class="btn" style="cursor:pointer">Pick photos myself<input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></label></div></details>` : `<label class="btn primary" style="align-self:flex-start;cursor:pointer">Choose photos<input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></label>
+    <details class="ldtips"><summary>Other ways</summary><div class="row-btns" style="margin:6px 0 0"><button class="btn" data-ld-file>Pick photos myself</button><input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></div></details>` : `<button class="btn primary" data-ld-file style="align-self:flex-start">Choose photos</button><input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden>
     <p class="note" style="margin:0">Photos without a location are placed at home.</p>`}
     <div id="ldProg" class="note" style="margin:0"></div></div>`, "loader");
 }
@@ -2299,12 +2299,13 @@ document.addEventListener("click", e => { if (!e.target.closest) return; if (e.t
   else if (e.target.closest("[data-memask-trip]")){ const m = loadState && loadState.memPending; if (!m) return; delete loadState.memPending; loadState.homeMem = false; const located = m.pts.filter(p => !p.atHome);
     if (located.length) m.pts.forEach(p => { if (p.atHome){ p.lat = d3.median(located, q => q.lat); p.lon = d3.median(located, q => q.lon); delete p.atHome; } });
     openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Your trip")}<div id="ldProg" class="note" style="margin:0"></div></div>`, "loader"); memFinish(m.pts, m, $("#ldProg")); } });
+function datesOK(){ if (!loadState || loadState.period !== "custom") return true; const f = ($("#ldFrom") || {}).value, t = ($("#ldTo") || {}).value; if (f && t && t < f){ const pg = $("#ldProg"); if (pg) pg.innerHTML = `<b style="color:var(--ink)">The end date must be on or after the start date.</b>`; const to = $("#ldTo"); if (to) try { to.focus(); } catch(e){} return false; } return true; } /* Cooper r69 */
 function openManual(){
   loadState = {period:"all", from:"", to:"", manual:true};
   openSheet(`<div class="pad" style="padding-top:18px">${sheetHead("Make a trip by hand")}<div class="steps">One trip, from the photos you choose</div>
     <p class="note" style="margin:0">Every photo you pick goes into this one trip, whatever the date. Stops are still found from where each photo was taken. Nothing is uploaded.</p>
     <div><label class="l" for="ldManTitle">Trip name (you can change it later)</label><input type="text" id="ldManTitle" maxlength="80" placeholder="Cincinnati Reds weekend" value="${esc((() => { try { return sessionStorage.getItem("tgManName") || ""; } catch(e){ return ""; } })())}"></div>
-    <label class="btn primary" style="align-self:flex-start;cursor:pointer">Choose photos<input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></label>
+    <button class="btn primary" data-ld-file style="align-self:flex-start">Choose photos</button><input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden>
     <p class="note" style="margin:0">On iPhone, turn on <b>Location</b> under <b>Options</b> in the photo picker if you see it.</p>
     <button class="btn" data-load-photos style="align-self:flex-start">Back to making trips for me</button>
     <div id="ldProg" class="note" style="margin:0"></div></div>`, "loader");
@@ -2314,7 +2315,7 @@ function periodRange(){
   if (loadState.manual) return [-Infinity, Infinity];
   if (loadState.period === "1y") return [now - 365 * DAY, now + DAY];
   if (loadState.period === "3y") return [now - 3 * 365 * DAY, now + DAY];
-  if (loadState.period === "custom"){ const f = $("#ldFrom").value, t = $("#ldTo").value; return [f ? new Date(f + "T00:00").getTime() : 0, t ? new Date(t + "T23:59").getTime() : now + DAY]; }
+  if (loadState.period === "custom"){ const f = $("#ldFrom").value, t = $("#ldTo").value; return [f ? new Date(f + "T00:00").getTime() : 0, t ? (d => (d.setDate(d.getDate() + 1), d.getTime() - 1))(new Date(t + "T00:00")) : now + DAY]; } /* the whole last day, to its last second (Cooper r69) */
   return [0, now + DAY];
 }
 /* the iPhone app: every photo in the time period, straight from the Photos library */
@@ -2341,7 +2342,7 @@ async function nativeImport(){ if (NATIVE_BUSY) return; const PL = PHOTOLIB(), p
   } catch(e){ say(`<b style="color:var(--ink)">Your photos couldn't be read just now.</b> Try again, or open <b>More help and other ways</b> and pick them yourself.`); }
   finally { NATIVE_BUSY = false; } }
 /* what to say when Tripsake can see none, or only some, of your photos */
-function libAskHTML(kind){ return kind === "none" ? `<b style="color:var(--ink)">Tripsake can't see your photos yet.</b> To let it, tap Change in Settings, then Photos, then <b>Full Access</b>. Your photos stay on this device.<div class="row-btns" style="margin:8px 0 0"><button class="btn primary" data-open-settings>Change in Settings</button><label class="btn" style="cursor:pointer">Pick photos myself<input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></label></div>`
+function libAskHTML(kind){ return kind === "none" ? `<b style="color:var(--ink)">Tripsake can't see your photos yet.</b> To let it, tap Change in Settings, then Photos, then <b>Full Access</b>. Your photos stay on this device.<div class="row-btns" style="margin:8px 0 0"><button class="btn primary" data-open-settings>Change in Settings</button><button class="btn" data-ld-file>Pick photos myself</button><input type="file" id="ldFiles" accept="image/*,.heic,.heif" multiple hidden></div>`
   : `<span>You let Tripsake see only some of your photos, so only those are used.</span> <button class="linkbtn" data-open-settings>Change in Settings</button>`; }
 async function processFiles(files){
   const [a, b] = periodRange(); const prog = $("#ldProg"); const pts = []; let noLoc = 0, outside = 0, i = 0; const noLocNames = [], noLocPts = [], noLocAll = [], why = []; const nm = f => f.name || "a photo";
@@ -2807,8 +2808,8 @@ async function forgetTrips(trips){ const tids = new Set(trips.map(t => t.id)), s
     const vl = store.get("voiceLen", {}) || {}; let vch = false; days.forEach(k => { if (vl["vn:day:" + k] != null){ delete vl["vn:day:" + k]; vch = true; } }); if (vch) store.set("voiceLen", vl); }
   const dayHit = k => /^vn:day:/.test(k) && days.has(k.slice(7));
   const vk = store.get("voiceKeys", []); if (Array.isArray(vk)) store.set("voiceKeys", vk.filter(k => !hit(String(k)) && !dayHit(String(k)))); }
-async function removeRealTrips(){ await forgetTrips([...REAL_TRIPS]); store.set("realTrips", []); store.set("hideSample", false); await refreshTrips(null, store.get("realHome", null) ? "Your loaded trips were removed. Your home stays set." : "Your loaded trips were removed."); } // your home stays set
-async function deleteRealTrip(id){ const t = REAL_TRIPS.find(x => x.id === id); if (!t) return; await forgetTrips([t]); const raw = (store.get("realTrips", []) || []).filter(x => x.id !== id); store.set("realTrips", raw); if (!raw.length) store.set("hideSample", false);
+async function removeRealTrips(){ await forgetTrips([...REAL_TRIPS]); store.set("realTrips", []); store.set("hideSample", null); /* back to the first-add default, so the next add hides the samples again (Muse r69) */ await refreshTrips(null, store.get("realHome", null) ? "Your loaded trips were removed. Your home stays set." : "Your loaded trips were removed."); } // your home stays set
+async function deleteRealTrip(id){ const t = REAL_TRIPS.find(x => x.id === id); if (!t) return; await forgetTrips([t]); const raw = (store.get("realTrips", []) || []).filter(x => x.id !== id); store.set("realTrips", raw); if (!raw.length) store.set("hideSample", null);
   await refreshTrips(null, `Deleted ${t.title}. Your original photos are not touched.`); }
 
 /* ---------------- guided first session ---------------- */
@@ -3623,7 +3624,7 @@ function saveChapter(id){ const name = ($("#chName").value || "").trim(), from =
   store.set("chapters", chapters); return true; }
 
 function tripItemHTML(t){ const st = stopsOf(t); const cover = tripCover(t); const n = st.reduce((a, s) => a + s.photos.length, 0); const ppl = tripPeople(t);
-  return `<div class="tripitem"><button class="item" data-open-trip="${t.id}"><img src="${photoURL(cover)}" alt=""><div class="txt"><div class="t">${esc(t.title)}${t.real ? "" : ` <span class="badge">Sample</span>`}</div><div class="s">${t.homeMem ? memDates(t) : `${dRange(t.start, t.end)} · ${plural(st.length, "place")}`} · ${plural(n, "photo")}${ppl.length ? " · with " + esc(ppl.slice(0, 3).join(", ")) + (ppl.length > 3 ? " +" + (ppl.length - 3) : "") : ""}${backAgain(t).length ? " · 🔁 back again" : ""}</div></div></button><button class="playbtn" data-replay="${t.id}" aria-label="Watch ${esc(t.title)}">▶</button></div>`; }
+  return `<div class="tripitem"><button class="item" data-open-trip="${t.id}"><img src="${photoURL(cover)}" alt=""><div class="txt"><div class="t">${esc(t.title)}${t.real ? "" : ` <span class="badge">Sample</span>`}</div><div class="s">${t.homeMem ? memDates(t) : `${dRange(t.start, t.end)} · ${plural(st.length, "place")}`} · ${plural(n, "photo")}${ppl.length ? " · with " + esc(ppl.slice(0, 3).join(", ")) + (ppl.length > 3 ? " +" + (ppl.length - 3) : "") : ""}${t.real && backAgain(t).length ? " · 🔁 back again" : ""}</div></div></button><button class="playbtn" data-replay="${t.id}" aria-label="Watch ${esc(t.title)}">▶</button></div>`; }
 let tripGroup = store.get("tripGroup", "date"); if (!["date", "people", "chapters"].includes(tripGroup)) tripGroup = "date";
 function tripsListHTML(){ const TT = TRAVEL(); const G = [["date", "Newest first"], ...(TT.some(t => tripPeople(t).length) ? [["people", "People"]] : []), ...(chapters.length ? [["chapters", "Life chapters"]] : [])]; /* a way to group shows only once it has something in it (r68) */ const grp = G.some(([k]) => k === tripGroup) ? tripGroup : "date";
   let h = G.length > 1 ? `<div class="catchips" role="group" aria-label="Group trips">${G.map(([k, l]) => `<button data-tgroup="${k}" aria-pressed="${grp === k}">${l}</button>`).join("")}</div>` : "";
@@ -4561,7 +4562,7 @@ document.addEventListener("click", e => {
   if (g("[data-pr-cover]")){ COVERS[prev.trip.id] = prev.list[prev.i].id; store.set("covers", COVERS); toast("Cover set"); drawPhotoReview(); return; }
   if (g("[data-pr-done]")){ prDone(); return; }
   if ((b = g("[data-sample-photos]"))){ trySamplePhotos(b.hasAttribute("data-quick")); return; }
-  if (g("[data-ld-native]")){ nativeImport(); return; }
+  if (g("[data-ld-native]")){ if (!datesOK()) return; nativeImport(); return; }
   if (g("[data-open-settings]")){ try { window.location.href = "app-settings:"; } catch(er){} return; }
   if (g("[data-sample-look]")){ store.set("guideShown", true); /* "just look around" means one dismissal, not a second sheet; the guide waits under More (Muse r33) */ globeDark = false; closeSheet(); $("#scan").hidden = false; introRunning = true; intro(); return; }
   if ((b = g("[data-ld-pick]")) && loadState){ const k = b.dataset.ldPick; loadState.period = k === "dates" ? "custom" : "all"; document.querySelectorAll("[data-ld-pick]").forEach(x => x.setAttribute("aria-pressed", x === b)); const c = $("#ldCustom"); if (c) c.hidden = k !== "dates"; if (k === "dates"){ const f = $("#ldFrom"); if (f) setTimeout(() => { try { c.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(er){} }, 30); return; } if (NATIVE_LIB && k === "all"){ nativeImport(); return; } return; }
@@ -4585,7 +4586,6 @@ document.addEventListener("click", e => {
   if ((b = g("[data-trip-del-yes]"))){ deleteRealTrip(b.dataset.tripDelYes); return; }
   if (g("[data-postcard-toggle]")){ const off = !store.get("postcardOff", false); store.set("postcardOff", off); renderBody(); toast(off ? "Sunday postcard off" : "Sunday postcard on"); return; }
   if (g("[data-calm-toggle]")){ const on = !store.get("calmStory", false); store.set("calmStory", on); applyCalm(); renderBody(); toast(on ? "Less motion on. Photos stay still and the globe hops between places" : "Less motion off"); return; }
-  if (g("[data-arc-toggle]")){ const off = arcOn(); store.set("arcOff", off); renderBody(); toast(off ? "Story arc off. Stories play every photo in date order" : "Story arc on"); return; }
   if (g("[data-postcard-off]")){ store.set("postcardOff", true); renderBody(); toast("Sunday postcard turned off. Turn it back on in More, under Stories and reminders", () => { store.set("postcardOff", false); renderBody(); }); return; }
   if (g("[data-pc-share]")){ sharePostcard(); return; }
   if (g("[data-pc-close]") || (e.target && e.target.classList && e.target.classList.contains("pcprev"))){ closePostcard(); return; }
