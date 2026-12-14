@@ -1079,7 +1079,8 @@ function newGame(m, replay = false, startLevel = 1) {
   if (mode === "endless" && startLevel > 1) level = startLevel;   // Expert's "Try level N again" (Alan 2026-12-04)
   tray = [makePiece(), makePiece(), makePiece()];
   tut = mode === "endless" && !store.get("wb-tutorial-done", false) ? { step: 0, phase: "place" } : null;
-  if (tut) loadLesson(); else { seedBoard(); tray = helpTray(tray); }
+  // tutorial_step only fires when a lesson is finished, so a player who quits on lesson 1 left no trace (weekly stats 2026-12-14).
+  if (tut) { loadLesson(); track("tutorial_start", { day: daysSinceFirst() }); } else { seedBoard(); tray = helpTray(tray); }
   setHint();
   renderModeTab();
   document.getElementById("modelabel").textContent = mode === "daily" ? `Daily Board #${dailyNo()}` : "Score";
@@ -1931,7 +1932,7 @@ function put(p, r0, c0, moved = false) {
   movable = tut ? null : { p, at: [r0, c0] };
   // Too many moves since the last cash-in ends the chain. Moving the piece you just placed is a fix, not a move.
   if (chain && !moved && --chainMoves < 0) chain = 0;
-  if (tut) tut.phase = "tap";
+  if (tut) { tut.phase = "tap"; track("tutorial_place", { step: tut.step + 1 }); }
   SFX.place(); buzz(8);
   const fresh = findWords(board, placed);
   if (fresh.length) {
@@ -3266,7 +3267,7 @@ const AD_UNITS = {
 // Shown at the bottom of Help so players and reviewers can quote it. Keep in step with versionName (Android) and MARKETING_VERSION (iOS).
 const APP_VERSION = "1.3.5";
 // Filled in by the build with the commit and build time, so testers can tell builds apart.
-const BUILD_STAMP = "e535a6c 2026-12-07 23:35Z";
+const BUILD_STAMP = "eea4d2e 2026-12-14 14:29Z";
 let adsReady = false;
 
 // Test builds say which ad step failed, so a tester can report it; store builds stay quiet.
@@ -3345,7 +3346,7 @@ const fromStore = sid => PRODUCTS.find(p => p.id === sid || p.ios === sid);  // 
 // Session end: logged each time the app goes to the background, with how long it was open.
 let sessionStart = Date.now();
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { track("session_end", { mode, level, score, seconds: Math.round((Date.now() - sessionStart) / 1000), where: whereNow(), day: daysSinceFirst() }); scheduleReminders(); }
+  if (document.hidden) { track("session_end", { mode, level, score, seconds: Math.round((Date.now() - sessionStart) / 1000), where: whereNow(), day: daysSinceFirst(), ...(tut ? { tut_step: tut.step + 1, tut_phase: tut.phase } : {}) }); scheduleReminders(); }
   else sessionStart = Date.now();
 });
 // ---------- daily reminder (opt-in, phone apps only; Alan OK'd the plugin 2026-11-12) ----------
