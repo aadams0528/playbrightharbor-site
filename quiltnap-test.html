@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f6e7d2">
+<meta name="robots" content="noindex, nofollow">
+<!-- Quiltnap prototype v0.1 (working title; idea pipeline 2026-12-15). Unlisted test page: not linked from the site. -->
+<title>Quiltnap (test version)</title>
+<style>
+:root {
+  --bg1: #fbeedd; --bg2: #f3dcc0; --ink: #3b2618; --ink2: #5c4030; --card: #fffaf3; --cardEdge: #d9bf9f;
+  --btn: #fff4e4; --btnEdge: #c79a6c; --btnDeep: #a87a4f; --go: #4dae6f; --goDeep: #2f7d4b; --gold: #f2b23a;
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font); color: var(--ink); font-size: 18px; overflow: hidden; user-select: none; -webkit-user-select: none;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 14px, rgba(255,255,255,0) 14px 28px), linear-gradient(180deg, var(--bg1), var(--bg2));
+}
+#app { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#top { width: 100%; max-width: 560px; padding: 6px 10px 0; position: relative; }
+#titleRow { display: flex; align-items: center; justify-content: space-between; height: 34px; }
+#title { font-weight: 900; font-size: 1.35rem; letter-spacing: .5px; color: #7a3f2a; text-shadow: 0 2px 0 #fff; cursor: default; }
+#tester { font-size: .8rem; font-weight: 800; background: #ffe07a; border: 1.5px solid #b98a1c; border-radius: 8px; padding: 1px 6px; display: none; }
+#bedName { font-weight: 800; font-size: 1rem; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%; text-align: right; }
+#scoreRow { display: flex; align-items: center; gap: 10px; height: 34px; }
+#goal { flex: 1; min-width: 0; }
+#goalText { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+#bar { height: 9px; border-radius: 6px; background: #e8cfae; border: 1.5px solid #b98f63; overflow: hidden; margin-top: 2px; }
+#barFill { height: 100%; width: 0; background: linear-gradient(180deg, #8fdc9f, #4dae6f); transition: width .25s; }
+#swipes { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+#hint {
+  position: absolute; left: 8px; right: 8px; top: 4px; min-height: 64px; z-index: 5; display: flex; align-items: center; justify-content: center;
+  text-align: center; background: #fffaf0; border: 2px solid #c79a6c; box-shadow: 0 4px 0 #a87a4f; border-radius: 16px; padding: 8px 12px;
+  font-size: 1.05rem; font-weight: 800; line-height: 1.25; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none;
+}
+#hint.show { opacity: 1; transform: none; }
+#boardWrap { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+#board { display: block; touch-action: none; }
+#tools { width: 100%; max-width: 560px; display: flex; gap: 8px; padding: 6px 10px 10px; }
+.btn {
+  font-family: var(--font); font-weight: 900; color: var(--ink); border: 1.5px solid var(--btnEdge); border-radius: 16px;
+  background: linear-gradient(180deg, #fffdf8, var(--btn)); box-shadow: 0 4px 0 var(--btnDeep); cursor: pointer; touch-action: manipulation;
+  transition: transform .06s, box-shadow .06s;
+}
+.btn:active, .btn.press { transform: translateY(3px); box-shadow: 0 1px 0 var(--btnDeep); }
+.btn:disabled { opacity: .45; }
+.tool { flex: 1; min-width: 0; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 18px; padding: 4px 1px; white-space: nowrap; letter-spacing: -.2px; }
+.tool svg { width: 26px; height: 26px; }
+.tool.glow { animation: glow 1s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: 0 4px 0 var(--btnDeep), 0 0 0 0 rgba(242,178,58,.0); } to { box-shadow: 0 4px 0 var(--btnDeep), 0 0 0 6px rgba(242,178,58,.75); } }
+.go { background: linear-gradient(180deg, #8fe0a2, var(--go)); border-color: var(--goDeep); box-shadow: 0 4px 0 var(--goDeep); color: #fff; text-shadow: 0 1.5px 0 rgba(0,0,0,.25); }
+.go:active { box-shadow: 0 1px 0 var(--goDeep); }
+.big { font-size: 1.2rem; min-height: 56px; padding: 10px 22px; }
+/* overlays */
+.veil { position: absolute; inset: 0; background: rgba(70,40,20,.35); display: none; align-items: center; justify-content: center; z-index: 20; padding: 12px; }
+.veil.show { display: flex; }
+.card {
+  width: 100%; max-width: 420px; background: var(--card); border: 2px solid var(--cardEdge); box-shadow: 0 6px 0 #b8956d; border-radius: 22px; padding: 16px 16px 18px;
+  text-align: center; max-height: calc(100% - 10px); overflow: auto;
+}
+.card h2 { margin: 2px 0 8px; font-size: 1.45rem; font-weight: 900; color: #7a3f2a; }
+.card p { margin: 6px 0; font-size: 1.12rem; font-weight: 700; line-height: 1.35; }
+.step { font-size: 18px; font-weight: 800; color: #8a6a50; }
+#tutCanvas { display: block; margin: 6px auto 4px; }
+.faces { display: flex; justify-content: center; gap: 6px; font-size: 1rem; font-weight: 900; margin-top: -2px; }
+.faces span { width: 100px; }
+.row { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+#winVeil { align-items: flex-end; background: rgba(70,40,20,.12); }
+#winCard h2 { font-size: 1.6rem; }
+#beds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.bedBtn { min-height: 70px; font-size: 1.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.bedBtn small { font-size: .85rem; font-weight: 800; color: #6c8a3c; }
+.bedBtn.cur { border-color: #e08a2c; border-width: 3px; }
+.bedBtn.locked { opacity: .5; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="titleRow"><span id="title">Quiltnap</span><span id="tester">Tester</span><span id="bedName"></span></div>
+    <div id="scoreRow">
+      <div id="goal"><div id="goalText"></div><div id="bar"><div id="barFill"></div></div></div>
+      <div id="swipes"></div>
+    </div>
+    <div id="hint"></div>
+  </div>
+  <div id="boardWrap"><canvas id="board" aria-label="The bed. Swipe a quilt to slide it."></canvas></div>
+  <div id="tools">
+    <button class="btn tool" id="undoBtn" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="#5c4030" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
+    <button class="btn tool" id="restartBtn" aria-label="Restart"><svg viewBox="0 0 24 24" fill="none" stroke="#5c4030" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Restart</button>
+    <button class="btn tool" id="hintBtn" aria-label="Show me a move"><svg viewBox="0 0 24 24" fill="none" stroke="#5c4030" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>Help</button>
+    <button class="btn tool" id="bedsBtn" aria-label="Choose a bed"><svg viewBox="0 0 24 24" fill="none" stroke="#5c4030" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V8M21 20v-6M3 14h18M3 17h18"/><rect x="5" y="9" width="5" height="4" rx="1.5"/></svg>Beds</button>
+  </div>
+
+  <div class="veil" id="tutVeil"><div class="card" id="tutCard">
+    <div class="step" id="tutStep"></div>
+    <h2 id="tutTitle"></h2>
+    <canvas id="tutCanvas"></canvas>
+    <div class="faces" id="tutFaces"></div>
+    <p id="tutText"></p>
+    <div class="row"><button class="btn big" id="tutBack">Back</button><button class="btn go big" id="tutNext">Next</button></div>
+  </div></div>
+
+  <div class="veil" id="winVeil"><div class="card" id="winCard">
+    <h2>Sweet dreams!</h2>
+    <p id="winText"></p>
+    <div class="row"><button class="btn big" id="winReplay">Play again</button><button class="btn go big" id="winNext">Next bed</button></div>
+  </div></div>
+
+  <div class="veil" id="bedsVeil"><div class="card">
+    <h2>Choose a bed</h2>
+    <div id="beds"></div>
+    <div class="row"><button class="btn big" id="bedsClose">Close</button></div>
+  </div></div>
+</div>
+
+<script>
+// QUILTNAP-LOGIC-START
+// Pure rules (no DOM). Shared by the game and by check.js, which pulls this block out of prototype.html.
+// A level: {w,h,quilts:[{x,y,w,h,p}], pets:[{x,y,k}], dog:{x,y}|null}. Quilt order = layer order (later = on top).
+// Pet kinds k: 'cat','bun','pup' want exactly 1 layer; 'sun' (sunbeam cat) wants 0 layers.
+// Positions (pos) are an array of [x,y] per quilt; that is the whole game state.
+var QN = (function () {
+  var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  function startPos(lv) { return lv.quilts.map(function (q) { return [q.x, q.y]; }); }
+  function covers(q, p, x, y) { return x >= p[0] && x < p[0] + q.w && y >= p[1] && y < p[1] + q.h; }
+  function overlap(a, pa, b, pb) { return pa[0] < pb[0] + b.w && pb[0] < pa[0] + a.w && pa[1] < pb[1] + b.h && pb[1] < pa[1] + a.h; }
+  function layers(lv, pos, x, y) { var n = 0; for (var i = 0; i < lv.quilts.length; i++) if (covers(lv.quilts[i], pos[i], x, y)) n++; return n; }
+  function topAt(lv, pos, x, y) { for (var i = lv.quilts.length - 1; i >= 0; i--) if (covers(lv.quilts[i], pos[i], x, y)) return i; return -1; }
+  // the heavy dog lies on the quilt that is on top at his cell when the bed starts; that quilt can never slide or ride
+  function pinned(lv) { return lv.dog ? topAt(lv, startPos(lv), lv.dog.x, lv.dog.y) : -1; }
+  // the quilt grabbed plus every quilt lying on top of a moving quilt (even partly), again and again
+  function group(lv, pos, i) {
+    var pin = pinned(lv), g = [i], inG = {}; inG[i] = 1;
+    for (var k = 0; k < g.length; k++) {
+      var a = g[k];
+      for (var j = a + 1; j < lv.quilts.length; j++) if (!inG[j] && j !== pin && overlap(lv.quilts[a], pos[a], lv.quilts[j], pos[j])) { inG[j] = 1; g.push(j); }
+    }
+    return g.sort(function (a, b) { return a - b; });
+  }
+  // slide rule: the whole riding group slides until one of its quilts touches the bed's edge
+  function plan(lv, pos, i, dir) {
+    if (i === pinned(lv)) return { blocked: 'dog', group: [i], d: 0 };
+    var g = group(lv, pos, i), v = DIRS[dir], d = 99;
+    g.forEach(function (j) {
+      var q = lv.quilts[j], p = pos[j];
+      var room = v[0] < 0 ? p[0] : v[0] > 0 ? lv.w - (p[0] + q.w) : v[1] < 0 ? p[1] : lv.h - (p[1] + q.h);
+      d = Math.min(d, room);
+    });
+    return { group: g, d: d, v: v, blocked: d === 0 ? 'edge' : null };
+  }
+  function apply(lv, pos, pl) {
+    var n = pos.map(function (p) { return p.slice(); });
+    pl.group.forEach(function (j) { n[j][0] += pl.v[0] * pl.d; n[j][1] += pl.v[1] * pl.d; });
+    return n;
+  }
+  // a quilt can be grabbed if some cell of it is on top (you touch what you can see)
+  function grabbable(lv, pos, i) {
+    var q = lv.quilts[i], p = pos[i];
+    for (var y = p[1]; y < p[1] + q.h; y++) for (var x = p[0]; x < p[0] + q.w; x++) if (topAt(lv, pos, x, y) === i) return true;
+    return false;
+  }
+  // pet moods: 'cold' (0 layers), 'sleep' (exactly 1), 'hot' (2+); sunbeam cat: 'sun' (0) or 'shade' (1+)
+  function mood(lv, pos, pet) {
+    var n = layers(lv, pos, pet.x, pet.y);
+    if (pet.k === 'sun') return n === 0 ? 'sun' : 'shade';
+    return n === 0 ? 'cold' : n === 1 ? 'sleep' : 'hot';
+  }
+  function happy(m) { return m === 'sleep' || m === 'sun'; }
+  function solved(lv, pos) { for (var i = 0; i < lv.pets.length; i++) if (!happy(mood(lv, pos, lv.pets[i]))) return false; return true; }
+  function key(pos) { return pos.map(function (p) { return p[0] + ',' + p[1]; }).join(';'); }
+  function moves(lv, pos) {
+    var out = [];
+    for (var i = 0; i < lv.quilts.length; i++) {
+      if (!grabbable(lv, pos, i)) continue;
+      for (var dir in DIRS) { var pl = plan(lv, pos, i, dir); if (!pl.blocked) out.push({ i: i, dir: dir, pl: pl }); }
+    }
+    return out;
+  }
+  // breadth-first search: fewest swipes to a sleeping bed (null if it cannot be done from here)
+  function solve(lv, pos, limit) {
+    pos = pos || startPos(lv); limit = limit || 200000;
+    if (solved(lv, pos)) return { n: 0, path: [], states: 1 };
+    var seen = {}, q = [[pos, []]]; seen[key(pos)] = 1;
+    for (var h = 0; h < q.length && h < limit; h++) {
+      var cur = q[h], ms = moves(lv, cur[0]);
+      for (var m = 0; m < ms.length; m++) {
+        var np = apply(lv, cur[0], ms[m].pl), k = key(np);
+        if (seen[k]) continue; seen[k] = 1;
+        var path = cur[1].concat([{ i: ms[m].i, dir: ms[m].dir }]);
+        if (solved(lv, np)) return { n: path.length, path: path, states: q.length };
+        q.push([np, path]);
+      }
+    }
+    return null;
+  }
+  return { DIRS: DIRS, startPos: startPos, covers: covers, overlap: overlap, layers: layers, topAt: topAt, pinned: pinned, group: group,
+    plan: plan, apply: apply, grabbable: grabbable, mood: mood, happy: happy, solved: solved, key: key, moves: moves, solve: solve };
+})();
+// QUILTNAP-LOGIC-END
+
+</script>
+<script>
+// QUILTNAP-LEVELS-START
+var LEVELS = [
+{"name":"First nap","w":4,"h":3,"quilts":[{"x":0,"y":0,"w":2,"h":3,"p":0}],"pets":[{"x":2,"y":1,"k":"cat"},{"x":3,"y":1,"k":"bun"}],"dog":null},
+{"name":"Up we go","w":4,"h":4,"quilts":[{"x":2,"y":2,"w":2,"h":2,"p":1}],"pets":[{"x":2,"y":0,"k":"pup"},{"x":3,"y":0,"k":"cat"}],"dog":null},
+{"name":"Corner to corner","w":5,"h":4,"quilts":[{"x":0,"y":2,"w":3,"h":2,"p":2}],"pets":[{"x":3,"y":0,"k":"bun"},{"x":4,"y":0,"k":"pup"}],"dog":null},
+{"name":"Two quilts","w":4,"h":4,"quilts":[{"x":0,"y":0,"w":2,"h":2,"p":0},{"x":2,"y":2,"w":2,"h":1,"p":1}],"pets":[{"x":3,"y":1,"k":"cat"},{"x":1,"y":2,"k":"bun"},{"x":2,"y":1,"k":"pup"},{"x":0,"y":2,"k":"cat"}],"dog":null},
+{"name":"Room for all","w":5,"h":4,"quilts":[{"x":1,"y":2,"w":1,"h":2,"p":3},{"x":3,"y":0,"w":2,"h":2,"p":2}],"pets":[{"x":4,"y":2,"k":"cat"},{"x":0,"y":0,"k":"bun"},{"x":3,"y":2,"k":"pup"},{"x":4,"y":3,"k":"cat"}],"dog":null},
+{"name":"Along for the ride","w":4,"h":4,"quilts":[{"x":0,"y":0,"w":2,"h":2,"p":1},{"x":0,"y":1,"w":2,"h":1,"p":0}],"pets":[{"x":2,"y":0,"k":"cat"},{"x":3,"y":0,"k":"bun"},{"x":2,"y":3,"k":"pup"},{"x":3,"y":3,"k":"cat"}],"dog":null},
+{"name":"Which one first?","w":5,"h":5,"quilts":[{"x":2,"y":2,"w":3,"h":2,"p":2},{"x":1,"y":1,"w":2,"h":3,"p":4}],"pets":[{"x":4,"y":1,"k":"cat"},{"x":2,"y":4,"k":"bun"},{"x":4,"y":0,"k":"pup"},{"x":2,"y":2,"k":"cat"},{"x":2,"y":1,"k":"bun"}],"dog":null},
+{"name":"Three high","w":5,"h":5,"quilts":[{"x":0,"y":0,"w":3,"h":2,"p":0},{"x":2,"y":0,"w":3,"h":2,"p":1},{"x":1,"y":1,"w":3,"h":1,"p":3}],"pets":[{"x":3,"y":4,"k":"cat"},{"x":3,"y":3,"k":"bun"},{"x":1,"y":1,"k":"pup"},{"x":2,"y":4,"k":"cat"},{"x":3,"y":1,"k":"bun"}],"dog":null},
+{"name":"Big pile","w":5,"h":6,"quilts":[{"x":2,"y":2,"w":3,"h":2,"p":2},{"x":1,"y":2,"w":3,"h":3,"p":4},{"x":1,"y":3,"w":3,"h":3,"p":1}],"pets":[{"x":2,"y":4,"k":"cat"},{"x":4,"y":4,"k":"bun"},{"x":4,"y":1,"k":"pup"},{"x":1,"y":1,"k":"cat"},{"x":2,"y":0,"k":"bun"},{"x":1,"y":2,"k":"pup"}],"dog":null},
+{"name":"Sunbeam","w":5,"h":5,"quilts":[{"x":1,"y":1,"w":2,"h":2,"p":0},{"x":0,"y":2,"w":3,"h":2,"p":1}],"pets":[{"x":4,"y":0,"k":"cat"},{"x":3,"y":1,"k":"bun"},{"x":1,"y":1,"k":"pup"},{"x":1,"y":2,"k":"sun"}],"dog":null},
+{"name":"Heavy sleeper","w":5,"h":5,"quilts":[{"x":1,"y":0,"w":3,"h":3,"p":3},{"x":2,"y":2,"w":2,"h":3,"p":0},{"x":2,"y":2,"w":1,"h":3,"p":2}],"pets":[{"x":3,"y":3,"k":"cat"},{"x":4,"y":3,"k":"bun"},{"x":4,"y":2,"k":"pup"},{"x":0,"y":3,"k":"cat"},{"x":0,"y":2,"k":"bun"}],"dog":{"x":2,"y":4}},
+{"name":"Full house","w":5,"h":5,"quilts":[{"x":1,"y":2,"w":1,"h":3,"p":4},{"x":1,"y":2,"w":2,"h":2,"p":0},{"x":2,"y":1,"w":3,"h":3,"p":2}],"pets":[{"x":2,"y":1,"k":"cat"},{"x":4,"y":2,"k":"bun"},{"x":1,"y":3,"k":"pup"},{"x":0,"y":3,"k":"cat"},{"x":3,"y":2,"k":"bun"},{"x":1,"y":4,"k":"sun"}],"dog":{"x":3,"y":1}}
+];
+// QUILTNAP-LEVELS-END
+</script>
+<script>
+(function () {
+'use strict';
+// ---------- tiny store helper (all saving goes through here) ----------
+var store = {
+  get: function (k, d) { try { var v = localStorage.getItem('quiltnap.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem('quiltnap.' + k, JSON.stringify(v)); } catch (e) { } }
+};
+window.store = store;
+
+// ---------- art helpers (3D cartoon look: outline, round shading, gloss, thickness, contact shadow) ----------
+function hex(h) { h = h.replace('#', ''); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+function rgba(c, a) { return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (a == null ? 1 : a) + ')'; }
+var DARK = [30, 16, 10];
+function dk(c, k) { return mix(c, DARK, k); }
+function lt(c, k) { return mix(c, [255, 255, 255], k); }
+function OL(c) { return rgba(dk(c, 0.58)); }
+function g3(ctx, x, y, r, c, k) {
+  var g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.4, r * 0.04, x, y, r * 1.08);
+  g.addColorStop(0, rgba(lt(c, 0.5))); g.addColorStop(0.42, rgba(c)); g.addColorStop(1, rgba(dk(c, k == null ? 0.32 : k)));
+  return g;
+}
+function gloss(ctx, x, y, rx, ry, a) { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,' + (a == null ? 0.55 : a) + ')'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, -0.55, 0, 7); ctx.fill(); ctx.restore(); }
+function contact(ctx, x, y, rx, ry, a) { ctx.save(); ctx.fillStyle = 'rgba(60,32,14,' + (a == null ? 0.26 : a) + ')'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); ctx.restore(); }
+function rr(ctx, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+// a soft, slightly wavy quilt outline (organic, not a hard box)
+function quiltPath(ctx, x, y, w, h, r, seed) {
+  var k = Math.min(w, h) * 0.012;
+  ctx.beginPath();
+  var side = function (x0, y0, x1, y1, nx, ny, s) {
+    var len = Math.hypot(x1 - x0, y1 - y0), m = Math.max(2, Math.round(len / 22));
+    for (var j = 1; j < m; j++) { var t = j / m, wv = Math.sin(t * Math.PI * m + s) * k; ctx.lineTo(x0 + (x1 - x0) * t + nx * wv, y0 + (y1 - y0) * t + ny * wv); }
+  };
+  ctx.moveTo(x + r, y);
+  side(x + r, y, x + w - r, y, 0, -1, seed); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  side(x + w, y + r, x + w, y + h - r, 1, 0, seed + 1); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  side(x + w - r, y + h, x + r, y + h, 0, 1, seed + 2); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  side(x, y + h - r, x, y + r, -1, 0, seed + 3); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+function star(ctx, x, y, r) { ctx.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } ctx.closePath(); }
+function heart(ctx, x, y, s) { ctx.beginPath(); ctx.moveTo(x, y + s * 0.35); ctx.bezierCurveTo(x - s * 1.1, y - s * 0.35, x - s * 0.45, y - s * 1.05, x, y - s * 0.45); ctx.bezierCurveTo(x + s * 0.45, y - s * 1.05, x + s * 1.1, y - s * 0.35, x, y + s * 0.35); ctx.closePath(); }
+function outlinedText(ctx, txt, x, y, size, fill, a) {
+  ctx.save(); ctx.globalAlpha = a == null ? 1 : a; ctx.font = '900 ' + size + 'px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, size * 0.22); ctx.strokeStyle = '#fff'; ctx.strokeText(txt, x, y); ctx.fillStyle = fill; ctx.fillText(txt, x, y); ctx.restore();
+}
+
+// ---------- quilt patterns: five bold, different designs ----------
+var PATS = [
+  { name: 'red', label: 'red gingham', base: hex('#e2504a'), alt: hex('#f6d9c9'), motif: 'check' },
+  { name: 'blue', label: 'blue polka-dot', base: hex('#3a7bd8'), alt: hex('#dbe9fb'), motif: 'dots' },
+  { name: 'green', label: 'green striped', base: hex('#38a873'), alt: hex('#f4f1d6'), motif: 'stripes' },
+  { name: 'yellow', label: 'yellow star', base: hex('#f0a326'), alt: hex('#fff3cf'), motif: 'stars' },
+  { name: 'purple', label: 'purple heart', base: hex('#9257c7'), alt: hex('#f3dcf5'), motif: 'hearts' }
+];
+function drawPatch(ctx, pat, x, y, s, odd, t) {
+  var b = pat.base, a = pat.alt;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip();
+  var main = odd ? a : b, ink = odd ? b : a;
+  ctx.fillStyle = rgba(main); ctx.fillRect(x, y, s, s);
+  var i, j;
+  if (pat.motif === 'check') {
+    var n = 4, q = s / n; ctx.fillStyle = rgba(ink, odd ? 0.55 : 0.42);
+    for (i = 0; i < n; i++) { ctx.fillRect(x + i * q, y, q / 2, s); ctx.fillRect(x, y + i * q, s, q / 2); }
+  } else if (pat.motif === 'dots') {
+    ctx.fillStyle = rgba(ink);
+    for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(x + s * (0.27 + i * 0.46), y + s * (0.27 + j * 0.46), s * 0.12, 0, 7); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x + s * 0.5, y + s * 0.5, s * 0.07, 0, 7); ctx.fill();
+  } else if (pat.motif === 'stripes') {
+    ctx.strokeStyle = rgba(ink); ctx.lineWidth = s * 0.12;
+    for (i = -2; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + i * s * 0.36, y + s); ctx.lineTo(x + i * s * 0.36 + s, y); ctx.stroke(); }
+  } else if (pat.motif === 'stars') {
+    ctx.fillStyle = rgba(ink); ctx.strokeStyle = rgba(dk(b, 0.35)); ctx.lineWidth = Math.max(1, s * 0.025);
+    star(ctx, x + s / 2, y + s / 2, s * 0.3); ctx.fill(); if (!odd) ctx.stroke();
+  } else if (pat.motif === 'hearts') {
+    ctx.fillStyle = rgba(ink); heart(ctx, x + s / 2, y + s * 0.56, s * 0.3); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- pets ----------
+var KIND = {
+  cat: { body: hex('#f2a24f'), dark: hex('#c46b2a'), name: 'cat' },
+  bun: { body: hex('#e9e1d8'), dark: hex('#a99a8c'), name: 'bunny' },
+  pup: { body: hex('#c58c5c'), dark: hex('#7c5133'), name: 'puppy' },
+  sun: { body: hex('#f7d33c'), dark: hex('#b98608'), name: 'sunbeam cat' },
+  dog: { body: hex('#dcb06a'), dark: hex('#9b6d2e'), name: 'Biscuit' }
+};
+// mood: sleep | cold | hot | sun | shade. covered: draw just the head tucked under a fold of the top quilt.
+function drawPet(ctx, kind, mood, cx, cy, r, t, seed, fold) {
+  var K = KIND[kind], body = K.body, dark = K.dark;
+  if (mood === 'cold') { body = mix(body, [150, 190, 245], 0.35); dark = mix(dark, [70, 110, 190], 0.3); }
+  var ol = OL(dark), lw = Math.max(1.3, r * 0.07);
+  var shake = mood === 'cold' ? Math.sin(t * 40 + seed) * r * 0.05 : 0;
+  var br = (mood === 'sleep' || mood === 'sun') ? Math.sin(t * 2 + seed) : 0;
+  ctx.save(); ctx.translate(cx + shake, cy);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  var hy = fold ? -r * 0.12 : -r * 0.18, hr = r * 0.6;
+  if (!fold) {
+    contact(ctx, r * 0.08, r * 0.62, r * 0.82, r * 0.24, 0.26);
+    // curled body
+    ctx.save(); ctx.translate(0, r * 0.6); ctx.scale(1 + br * 0.03, 1 - br * 0.03); ctx.translate(0, -r * 0.6);
+    ctx.fillStyle = ol; ctx.beginPath(); ctx.ellipse(r * 0.12, r * 0.28, r * 0.78 + lw, r * 0.42 + lw, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = g3(ctx, r * 0.12, r * 0.28, r * 0.8, body); ctx.beginPath(); ctx.ellipse(r * 0.12, r * 0.28, r * 0.78, r * 0.42, 0, 0, 7); ctx.fill();
+    gloss(ctx, r * 0.35, r * 0.08, r * 0.2, r * 0.07, 0.4);
+    // tail
+    ctx.strokeStyle = ol; ctx.lineWidth = r * 0.2 + lw * 2; ctx.beginPath(); ctx.arc(r * 0.2, r * 0.3, r * 0.62, 0.2, 1.4); ctx.stroke();
+    ctx.strokeStyle = rgba(kind === 'bun' ? lt(body, 0.6) : dark); ctx.lineWidth = r * 0.2; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.save(); ctx.translate(0, hy + hr); ctx.scale(1 + br * 0.035, 1 - br * 0.035); ctx.translate(0, -(hy + hr));
+  // ears
+  var earFill = rgba(kind === 'bun' ? body : dark);
+  ctx.strokeStyle = ol; ctx.lineWidth = lw * 1.8; ctx.fillStyle = earFill;
+  [-1, 1].forEach(function (s) {
+    ctx.beginPath();
+    if (kind === 'cat' || kind === 'sun') { ctx.moveTo(s * hr * 0.88, hy - hr * 0.25); ctx.lineTo(s * hr * 0.72, hy - hr * 1.12); ctx.lineTo(s * hr * 0.15, hy - hr * 0.8); ctx.closePath(); }
+    else if (kind === 'bun') { var tilt = s * (0.25 + Math.sin(t * 1.4 + seed + s) * 0.05); ctx.ellipse(s * hr * 0.42, hy - hr * 1.15, hr * 0.24, hr * 0.62, tilt, 0, 7); }
+    else { ctx.ellipse(s * hr * 0.92, hy + hr * 0.05, hr * 0.28, hr * 0.56, s * 0.35, 0, 7); }
+    ctx.stroke(); ctx.fill();
+    if (kind === 'cat' || kind === 'sun' || kind === 'bun') {
+      ctx.save(); ctx.fillStyle = 'rgba(255,170,180,.85)'; ctx.beginPath();
+      if (kind === 'bun') ctx.ellipse(s * hr * 0.42, hy - hr * 1.1, hr * 0.11, hr * 0.42, s * 0.28, 0, 7);
+      else { ctx.moveTo(s * hr * 0.74, hy - hr * 0.4); ctx.lineTo(s * hr * 0.7, hy - hr * 0.92); ctx.lineTo(s * hr * 0.36, hy - hr * 0.72); ctx.closePath(); }
+      ctx.fill(); ctx.restore();
+    }
+  });
+  // head
+  ctx.fillStyle = ol; ctx.beginPath(); ctx.ellipse(0, hy, hr + lw, hr * 0.9 + lw, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = g3(ctx, 0, hy, hr, body); ctx.beginPath(); ctx.ellipse(0, hy, hr, hr * 0.9, 0, 0, 7); ctx.fill();
+  if (kind === 'cat' || kind === 'sun') { ctx.strokeStyle = rgba(dark, 0.55); ctx.lineWidth = hr * 0.09; for (var i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * hr * 0.2, hy - hr * 0.86); ctx.lineTo(i * hr * 0.16, hy - hr * 0.6); ctx.stroke(); } }
+  if (kind === 'pup') { ctx.fillStyle = rgba(lt(body, 0.55)); ctx.beginPath(); ctx.ellipse(0, hy + hr * 0.38, hr * 0.48, hr * 0.34, 0, 0, 7); ctx.fill(); }
+  gloss(ctx, -hr * 0.42, hy - hr * 0.48, hr * 0.24, hr * 0.1, 0.5);
+  // face
+  var ey = hy - hr * 0.02, ex = hr * 0.36, faceInk = '#2b1a12';
+  ctx.strokeStyle = faceInk; ctx.fillStyle = faceInk; ctx.lineWidth = Math.max(1.6, hr * 0.1);
+  if (mood === 'sleep' || mood === 'sun') {
+    [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.arc(s * ex, ey - hr * 0.06, hr * 0.15, 0.25, Math.PI - 0.25); ctx.stroke(); });
+  } else if (mood === 'cold') {
+    [-1, 1].forEach(function (s) {
+      ctx.beginPath(); ctx.arc(s * ex, ey, hr * 0.13, 0, 7); ctx.fill();
+      ctx.save(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * ex - hr * 0.04, ey - hr * 0.05, hr * 0.045, 0, 7); ctx.fill(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(s * hr * 0.16, ey - hr * 0.4); ctx.lineTo(s * hr * 0.5, ey - hr * 0.28); ctx.stroke(); // worried brows
+    });
+  } else if (mood === 'hot') {
+    [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.moveTo(s * ex - s * hr * 0.12, ey - hr * 0.12); ctx.lineTo(s * ex + s * hr * 0.08, ey); ctx.lineTo(s * ex - s * hr * 0.12, ey + hr * 0.12); ctx.stroke(); });
+  } else if (mood === 'shade') { // wide awake and cross: open eyes, brows pulled down
+    [-1, 1].forEach(function (s) {
+      ctx.beginPath(); ctx.arc(s * ex, ey + hr * 0.02, hr * 0.14, 0, 7); ctx.fill();
+      ctx.save(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * ex - hr * 0.04, ey - hr * 0.03, hr * 0.05, 0, 7); ctx.fill(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(s * hr * 0.14, ey - hr * 0.2); ctx.lineTo(s * hr * 0.54, ey - hr * 0.36); ctx.stroke();
+    });
+  }
+  // nose
+  ctx.fillStyle = kind === 'pup' ? '#2b1a12' : '#e8707e'; ctx.beginPath(); ctx.ellipse(0, hy + hr * 0.22, hr * (kind === 'pup' ? 0.13 : 0.09), hr * 0.07, 0, 0, 7); ctx.fill();
+  // mouth
+  ctx.strokeStyle = faceInk; ctx.lineWidth = Math.max(1.3, hr * 0.07);
+  if (mood === 'cold') { ctx.beginPath(); for (var m = 0; m < 5; m++) ctx.lineTo(-hr * 0.2 + m * hr * 0.1, hy + hr * 0.46 + (m % 2 ? -1 : 1) * hr * 0.05); ctx.stroke(); }
+  else if (mood === 'hot') { ctx.fillStyle = '#e8707e'; ctx.beginPath(); ctx.ellipse(0, hy + hr * 0.5, hr * 0.12, hr * 0.16, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+  else if (mood === 'shade') { ctx.beginPath(); ctx.arc(0, hy + hr * 0.62, hr * 0.2, Math.PI + 0.35, -0.35); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.arc(-hr * 0.08, hy + hr * 0.3, hr * 0.09, 0.2, Math.PI - 0.2); ctx.arc(hr * 0.08, hy + hr * 0.3, hr * 0.09, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  // cheeks
+  var hot = mood === 'hot';
+  ctx.fillStyle = hot ? 'rgba(235,40,40,.75)' : 'rgba(255,120,130,.45)';
+  [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.ellipse(s * hr * 0.58, hy + hr * 0.25, hr * (hot ? 0.2 : 0.14), hr * (hot ? 0.13 : 0.09), 0, 0, 7); ctx.fill(); });
+  ctx.restore();
+  // a fold of the top quilt tucked under the chin
+  if (fold) {
+    var fw = r * 1.7, fh = r * 0.5, fy = r * 0.38;
+    ctx.fillStyle = rgba(dk(fold.base, 0.58)); rr(ctx, -fw / 2 - lw, fy - lw, fw + lw * 2, fh + lw * 2, fh * 0.5); ctx.fill();
+    var fg = ctx.createLinearGradient(0, fy, 0, fy + fh); fg.addColorStop(0, rgba(lt(fold.base, 0.35))); fg.addColorStop(1, rgba(dk(fold.base, 0.15)));
+    ctx.fillStyle = fg; rr(ctx, -fw / 2, fy, fw, fh, fh * 0.5); ctx.fill();
+    ctx.save(); ctx.setLineDash([r * 0.12, r * 0.1]); ctx.strokeStyle = rgba(fold.alt, 0.9); ctx.lineWidth = Math.max(1, r * 0.05);
+    ctx.beginPath(); ctx.moveTo(-fw / 2 + fh * 0.4, fy + fh * 0.32); ctx.lineTo(fw / 2 - fh * 0.4, fy + fh * 0.32); ctx.stroke(); ctx.restore();
+    // paws resting on the fold (sleeping), or one paw kicked out (too hot)
+    ctx.fillStyle = ol;
+    var paws = hot ? [[-0.36, 0], [0.98, -0.35 + Math.sin(t * 9 + seed) * 0.12]] : [[-0.36, 0], [0.36, 0]];
+    paws.forEach(function (p) { ctx.fillStyle = ol; ctx.beginPath(); ctx.ellipse(p[0] * r, fy + p[1] * r, r * 0.17 + lw, r * 0.12 + lw, 0, 0, 7); ctx.fill(); ctx.fillStyle = rgba(lt(body, 0.25)); ctx.beginPath(); ctx.ellipse(p[0] * r, fy + p[1] * r, r * 0.17, r * 0.12, 0, 0, 7); ctx.fill(); });
+  }
+  // mood extras
+  if (mood === 'cold') {
+    ctx.strokeStyle = 'rgba(90,150,235,.95)'; ctx.lineWidth = Math.max(1.6, r * 0.07);
+    [-1, 1].forEach(function (s) { for (var k = 0; k < 2; k++) { ctx.beginPath(); var bx = s * (hr + r * 0.2 + k * r * 0.16); for (var m = 0; m < 4; m++) ctx.lineTo(bx + (m % 2 ? 1 : -1) * r * 0.05, hy - r * 0.2 + m * r * 0.14); ctx.stroke(); } });
+  }
+  if (hot) {
+    ctx.fillStyle = '#7cc8ff'; ctx.strokeStyle = '#2e6fa8'; ctx.lineWidth = Math.max(1, r * 0.04);
+    var dy = ((t * 0.8 + seed * 0.3) % 1) * r * 0.25;
+    ctx.beginPath(); ctx.moveTo(hr * 0.88, hy - hr * 0.55 + dy); ctx.quadraticCurveTo(hr * 1.08, hy - hr * 0.2 + dy, hr * 0.88, hy - hr * 0.12 + dy); ctx.quadraticCurveTo(hr * 0.68, hy - hr * 0.2 + dy, hr * 0.88, hy - hr * 0.55 + dy); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,90,50,.85)'; ctx.lineWidth = Math.max(1.5, r * 0.06);
+    for (var w2 = -1; w2 <= 1; w2++) { ctx.beginPath(); for (var m2 = 0; m2 < 5; m2++) ctx.lineTo(w2 * r * 0.3 + Math.sin(m2 * 1.6 + t * 6) * r * 0.05, hy - hr * 1.05 - m2 * r * 0.08); ctx.stroke(); }
+  }
+  if (mood === 'sun' || mood === 'shade') { // sun badge when she has her sunbeam; a grey cloud over a hidden sun when covered
+    var bx2 = hr * 0.98, by2 = hy - hr * 0.95, a;
+    if (mood === 'sun') {
+      ctx.strokeStyle = '#e8920c'; ctx.lineWidth = Math.max(1.5, r * 0.06);
+      for (a = 0; a < 8; a++) { var an = a * Math.PI / 4 + t * 0.5; ctx.beginPath(); ctx.moveTo(bx2 + Math.cos(an) * r * 0.2, by2 + Math.sin(an) * r * 0.2); ctx.lineTo(bx2 + Math.cos(an) * r * 0.3, by2 + Math.sin(an) * r * 0.3); ctx.stroke(); }
+      ctx.fillStyle = '#9a5a08'; ctx.beginPath(); ctx.arc(bx2, by2, r * 0.17, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(bx2, by2, r * 0.145, 0, 7); ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffc83a'; ctx.beginPath(); ctx.arc(bx2 + r * 0.1, by2 - r * 0.08, r * 0.13, 0, 7); ctx.fill(); // the sun, hidden
+      var puffsC = [[-0.22, 0.05, 0.19], [0.02, -0.08, 0.24], [0.26, 0.05, 0.18], [0.02, 0.1, 0.19]];
+      ctx.fillStyle = '#4c5563'; puffsC.forEach(function (p) { ctx.beginPath(); ctx.arc(bx2 + p[0] * r, by2 + p[1] * r, p[2] * r + Math.max(1.3, r * 0.045), 0, 7); ctx.fill(); });
+      ctx.fillStyle = '#aeb6c3'; puffsC.forEach(function (p) { ctx.beginPath(); ctx.arc(bx2 + p[0] * r, by2 + p[1] * r, p[2] * r, 0, 7); ctx.fill(); });
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.ellipse(bx2 - r * 0.04, by2 - r * 0.16, r * 0.11, r * 0.05, -0.4, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+  if (mood === 'sleep' || mood === 'sun') {
+    for (var z = 0; z < 2; z++) {
+      var ph = ((t * 0.45 + z * 0.5 + seed * 0.13) % 1);
+      outlinedText(ctx, 'z', cx + r * (0.5 + ph * 0.35), cy + hy - hr * 0.6 - ph * r * 0.7, r * (0.34 + z * 0.08), '#4a5bc4', ph < 0.8 ? 1 : (1 - ph) * 5);
+    }
+  }
+}
+
+// Biscuit, the heavy dog, lying on top of the bed
+function drawDog(ctx, cx, cy, r, t, wiggle) {
+  var K = KIND.dog, body = K.body, dark = K.dark, ol = OL(dark), lw = Math.max(1.4, r * 0.06);
+  var br = Math.sin(t * 1.6), sh = wiggle ? Math.sin(wiggle * 50) * r * 0.04 : 0;
+  ctx.save(); ctx.translate(cx + sh, cy);
+  contact(ctx, r * 0.1, r * 0.7, r * 1.05, r * 0.28, 0.34);
+  // dent lines in the quilt: he is heavy
+  ctx.strokeStyle = 'rgba(60,30,10,.35)'; ctx.lineWidth = Math.max(1.2, r * 0.05);
+  [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.arc(s * r * 1.02, r * 0.5, r * 0.3, s > 0 ? Math.PI * 0.6 : -0.3, s > 0 ? Math.PI * 1.25 : Math.PI * 0.4); ctx.stroke(); });
+  ctx.translate(0, r * 0.7); ctx.scale(1 + br * 0.03, 1 - br * 0.03); ctx.translate(0, -r * 0.7);
+  ctx.fillStyle = ol; ctx.beginPath(); ctx.ellipse(r * 0.1, r * 0.32, r * 0.98 + lw, r * 0.48 + lw, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = g3(ctx, r * 0.1, r * 0.32, r, body); ctx.beginPath(); ctx.ellipse(r * 0.1, r * 0.32, r * 0.98, r * 0.48, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = rgba(dark, 0.55); ctx.beginPath(); ctx.ellipse(r * 0.45, r * 0.2, r * 0.26, r * 0.17, 0.3, 0, 7); ctx.fill();
+  gloss(ctx, r * 0.35, r * 0.04, r * 0.24, r * 0.08, 0.4);
+  var hy = -r * 0.16, hr = r * 0.6;
+  ctx.fillStyle = rgba(dark); ctx.strokeStyle = ol; ctx.lineWidth = lw * 1.8;
+  [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.ellipse(s * hr * 0.95, hy + hr * 0.1, hr * 0.3, hr * 0.62, s * 0.3, 0, 7); ctx.stroke(); ctx.fill(); });
+  ctx.fillStyle = ol; ctx.beginPath(); ctx.ellipse(-r * 0.05, hy, hr + lw, hr * 0.88 + lw, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = g3(ctx, -r * 0.05, hy, hr, body); ctx.beginPath(); ctx.ellipse(-r * 0.05, hy, hr, hr * 0.88, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = rgba(lt(body, 0.55)); ctx.beginPath(); ctx.ellipse(-r * 0.05, hy + hr * 0.36, hr * 0.5, hr * 0.34, 0, 0, 7); ctx.fill();
+  gloss(ctx, -hr * 0.45, hy - hr * 0.48, hr * 0.24, hr * 0.1, 0.5);
+  ctx.strokeStyle = '#2b1a12'; ctx.lineWidth = Math.max(1.6, hr * 0.1);
+  [-1, 1].forEach(function (s) {
+    if (wiggle) { ctx.beginPath(); ctx.arc(-r * 0.05 + s * hr * 0.36, hy - hr * 0.05, hr * 0.12, 0, 7); ctx.fillStyle = '#2b1a12'; ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(-r * 0.05 + s * hr * 0.36, hy - hr * 0.08, hr * 0.15, 0.25, Math.PI - 0.25); ctx.stroke(); }
+  });
+  ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.ellipse(-r * 0.05, hy + hr * 0.24, hr * 0.15, hr * 0.09, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,120,130,.45)'; [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.ellipse(-r * 0.05 + s * hr * 0.6, hy + hr * 0.3, hr * 0.14, hr * 0.09, 0, 0, 7); ctx.fill(); });
+  // front paws pressing down
+  [-0.45, 0.2].forEach(function (px) { ctx.fillStyle = ol; ctx.beginPath(); ctx.ellipse(px * r, r * 0.68, r * 0.2 + lw, r * 0.13 + lw, 0, 0, 7); ctx.fill(); ctx.fillStyle = rgba(lt(body, 0.2)); ctx.beginPath(); ctx.ellipse(px * r, r * 0.68, r * 0.2, r * 0.13, 0, 0, 7); ctx.fill(); });
+  ctx.restore();
+  if (!wiggle) for (var z = 0; z < 3; z++) { var ph = (t * 0.35 + z / 3) % 1; outlinedText(ctx, 'Z', cx + r * (0.55 + ph * 0.4), cy - r * 0.7 - ph * r * 0.8, r * (0.3 + z * 0.06), '#4a5bc4', ph < 0.8 ? 1 : (1 - ph) * 5); }
+}
+
+// ---------- the whole bed scene (used by the game and by the tutorial demos) ----------
+// geo: {cell, gx, gy} grid origin. disp: quilt positions (may be fractional while sliding).
+function bedGeo(lv, cell) { var P = Math.round(cell * 0.2), H = Math.round(cell * 0.62); return { cell: cell, P: P, H: H, gx: P, gy: H + P, W: lv.w * cell + 2 * P, Ht: lv.h * cell + 2 * P + H + Math.round(cell * 0.12) }; }
+var WOOD = hex('#b97848'), SHEET = hex('#fbf4e6');
+function drawBed(ctx, lv, geo, t) {
+  var c = geo.cell, P = geo.P, w = lv.w * c + 2 * P, h = lv.h * c + 2 * P, y0 = geo.H, side = Math.round(c * 0.12);
+  // contact shadow + side face (thickness) + top face of the frame
+  ctx.fillStyle = 'rgba(80,40,15,.22)'; rr(ctx, 4, y0 + 6, w - 4, h + side, P * 1.3); ctx.fill();
+  ctx.fillStyle = rgba(dk(WOOD, 0.35)); rr(ctx, 0, y0 + side, w, h, P * 1.2); ctx.fill();
+  ctx.fillStyle = OL(WOOD); rr(ctx, 0, y0, w, h, P * 1.2); ctx.fill();
+  var g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, rgba(lt(WOOD, 0.3))); g.addColorStop(1, rgba(WOOD));
+  ctx.fillStyle = g; rr(ctx, 1.5, y0 + 1.5, w - 3, h - 3, P * 1.1); ctx.fill();
+  // headboard
+  var hb = geo.H + P * 0.6;
+  ctx.fillStyle = OL(WOOD); rr(ctx, P * 0.3, 0, w - P * 0.6, hb, P * 1.6); ctx.fill();
+  var hg = ctx.createLinearGradient(0, 0, 0, hb); hg.addColorStop(0, rgba(lt(WOOD, 0.4))); hg.addColorStop(1, rgba(dk(WOOD, 0.12)));
+  ctx.fillStyle = hg; rr(ctx, P * 0.3 + 1.5, 1.5, w - P * 0.6 - 3, hb - 3, P * 1.5); ctx.fill();
+  gloss(ctx, P * 2.2, hb * 0.28, c * 0.4, c * 0.07, 0.35);
+  // two puffy pillows on the headboard
+  var pw = Math.min(c * 1.5, (w - P * 3) / 2 - P), ph = geo.H * 0.62;
+  [w * 0.27, w * 0.73].forEach(function (px, i) {
+    var py = geo.H * 0.62;
+    contact(ctx, px + 3, py + ph * 0.45, pw * 0.5, ph * 0.18, 0.2);
+    ctx.fillStyle = 'rgba(120,100,90,1)'; rr(ctx, px - pw / 2 - 1.5, py - ph / 2 - 1.5, pw + 3, ph + 3, ph * 0.5); ctx.fill();
+    var pg = ctx.createLinearGradient(0, py - ph / 2, 0, py + ph / 2); pg.addColorStop(0, '#ffffff'); pg.addColorStop(1, '#e8dccd');
+    ctx.fillStyle = pg; rr(ctx, px - pw / 2, py - ph / 2, pw, ph, ph * 0.48); ctx.fill();
+    gloss(ctx, px - pw * 0.25, py - ph * 0.18, pw * 0.16, ph * 0.12, 0.8);
+  });
+  // mattress sheet with pillowed squares
+  var sx = geo.gx, sy = geo.gy;
+  ctx.fillStyle = rgba(dk(SHEET, 0.2)); rr(ctx, sx - 3, sy - 3, lv.w * c + 6, lv.h * c + 6, c * 0.14); ctx.fill();
+  ctx.fillStyle = rgba(SHEET); rr(ctx, sx - 1.5, sy - 1.5, lv.w * c + 3, lv.h * c + 3, c * 0.12); ctx.fill();
+  for (var y = 0; y < lv.h; y++) for (var x = 0; x < lv.w; x++) {
+    var cx = sx + x * c, cy = sy + y * c;
+    ctx.fillStyle = (x + y) % 2 ? '#f6ecda' : '#fbf5ea'; ctx.fillRect(cx + 1, cy + 1, c - 2, c - 2);
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(cx + 1, cy + 1, c - 2, 1.5); ctx.fillRect(cx + 1, cy + 1, 1.5, c - 2);
+    ctx.fillStyle = 'rgba(150,110,70,.28)'; ctx.fillRect(cx + 1, cy + c - 2.5, c - 2, 1.5); ctx.fillRect(cx + c - 2.5, cy + 1, 1.5, c - 2);
+  }
+}
+function drawSunSpot(ctx, lv, geo, t) {
+  lv.pets.forEach(function (p) {
+    if (p.k !== 'sun') return;
+    var c = geo.cell, x = geo.gx + p.x * c, y = geo.gy + p.y * c;
+    var gr = ctx.createRadialGradient(x + c / 2, y + c / 2, c * 0.05, x + c / 2, y + c / 2, c * 0.62);
+    var pulse = 0.85 + Math.sin(t * 2) * 0.08;
+    gr.addColorStop(0, 'rgba(255,220,90,' + pulse + ')'); gr.addColorStop(1, 'rgba(255,220,90,0)');
+    ctx.fillStyle = gr; ctx.fillRect(x - c * 0.2, y - c * 0.2, c * 1.4, c * 1.4);
+  });
+}
+// the light beam falls on top of everything at the sunbeam cat's square
+function drawBeam(ctx, lv, geo, t) {
+  lv.pets.forEach(function (p) {
+    if (p.k !== 'sun') return;
+    var c = geo.cell, x = geo.gx + p.x * c + c / 2, y = geo.gy + p.y * c + c / 2;
+    var sx = geo.W - c * 0.5, sy = geo.H * 0.42;
+    ctx.save(); ctx.globalAlpha = 0.22 + Math.sin(t * 2) * 0.03; ctx.fillStyle = '#ffd860';
+    ctx.beginPath(); ctx.moveTo(sx - c * 0.15, sy - c * 0.12); ctx.lineTo(sx + c * 0.1, sy + c * 0.25); ctx.lineTo(x + c * 0.4, y + c * 0.25); ctx.lineTo(x - c * 0.4, y - c * 0.25); ctx.closePath(); ctx.fill(); ctx.restore();
+    // a little sun with a face peeking over the bed corner
+    var r = c * 0.26; ctx.save(); ctx.translate(sx - c * 0.05, sy);
+    ctx.strokeStyle = '#e89a16'; ctx.lineWidth = Math.max(2, r * 0.16); ctx.lineCap = 'round';
+    for (var a = 0; a < 8; a++) { var an = a * Math.PI / 4 + t * 0.4; ctx.beginPath(); ctx.moveTo(Math.cos(an) * r * 1.2, Math.sin(an) * r * 1.2); ctx.lineTo(Math.cos(an) * r * 1.55, Math.sin(an) * r * 1.55); ctx.stroke(); }
+    ctx.fillStyle = OL(hex('#f5b81f')); ctx.beginPath(); ctx.arc(0, 0, r + 1.5, 0, 7); ctx.fill();
+    ctx.fillStyle = g3(ctx, 0, 0, r, hex('#ffd23f')); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#7a4a10'; ctx.lineWidth = Math.max(1.2, r * 0.1);
+    [-1, 1].forEach(function (s) { ctx.beginPath(); ctx.arc(s * r * 0.35, -r * 0.08, r * 0.14, 0.2, Math.PI - 0.2); ctx.stroke(); });
+    ctx.beginPath(); ctx.arc(0, r * 0.2, r * 0.25, 0.3, Math.PI - 0.3); ctx.stroke();
+    ctx.restore();
+  });
+}
+function drawQuilt(ctx, q, x, y, geo, opt) {
+  var c = geo.cell, w = q.w * c, h = q.h * c, pat = PATS[q.p], ins = c * 0.035, lift = opt.lift || 0;
+  var X = x + ins, Y = y + ins - lift, W = w - ins * 2, H = h - ins * 2, R = c * 0.2, side = Math.max(3, c * 0.07), seed = q.p * 3;
+  if (opt.wiggle) X += Math.sin(opt.wiggle * 60) * c * 0.05;
+  // contact shadow (bigger when lifted)
+  ctx.fillStyle = 'rgba(70,35,15,' + (lift ? 0.26 : 0.2) + ')'; rr(ctx, X + c * 0.06 + lift * 0.6, Y + c * 0.07 + lift * 1.2, W, H, R); ctx.fill();
+  // thickness: the same shape a little lower in a darker shade
+  ctx.fillStyle = OL(pat.base); quiltPath(ctx, X - 1.5, Y - 1.5 + side, W + 3, H + 3, R, seed); ctx.fill();
+  ctx.fillStyle = rgba(dk(pat.base, 0.3)); quiltPath(ctx, X, Y + side, W, H, R, seed); ctx.fill();
+  ctx.fillStyle = OL(pat.base); quiltPath(ctx, X - 1.6, Y - 1.6, W + 3.2, H + 3.2, R, seed); ctx.fill();
+  // top face: patchwork, one patch per square
+  ctx.save(); quiltPath(ctx, X, Y, W, H, R, seed); ctx.clip();
+  for (var j = 0; j < q.h; j++) for (var i = 0; i < q.w; i++) drawPatch(ctx, pat, x + i * c, y - lift + j * c, c, (i + j) % 2 === 1, opt.t);
+  // round shading over the whole quilt + seams
+  var g = ctx.createLinearGradient(X, Y, X + W * 0.4, Y + H); g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,15,5,.2)');
+  ctx.fillStyle = g; ctx.fillRect(X, Y, W, H);
+  ctx.strokeStyle = rgba(dk(pat.base, 0.45), 0.55); ctx.lineWidth = Math.max(1, c * 0.02);
+  for (i = 1; i < q.w; i++) { ctx.beginPath(); ctx.moveTo(x + i * c, Y); ctx.lineTo(x + i * c, Y + H); ctx.stroke(); }
+  for (j = 1; j < q.h; j++) { ctx.beginPath(); ctx.moveTo(X, y - lift + j * c); ctx.lineTo(X + W, y - lift + j * c); ctx.stroke(); }
+  ctx.restore();
+  // running stitches around the edge
+  ctx.save(); ctx.setLineDash([c * 0.09, c * 0.07]); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(1.3, c * 0.03);
+  rr(ctx, X + c * 0.09, Y + c * 0.09, W - c * 0.18, H - c * 0.18, R * 0.7); ctx.stroke(); ctx.restore();
+  gloss(ctx, X + c * 0.3, Y + c * 0.18, c * 0.2, c * 0.06, 0.55);
+  // grabbed / riding highlight
+  if (opt.ring) {
+    ctx.save(); ctx.lineWidth = Math.max(3, c * 0.07); ctx.strokeStyle = opt.ring; ctx.setLineDash(opt.dash ? [c * 0.16, c * 0.1] : []);
+    ctx.lineDashOffset = -(opt.t || 0) * c * 0.6; rr(ctx, X - 3, Y - 3, W + 6, H + 6, R + 3); ctx.stroke(); ctx.restore();
+  }
+}
+function arrow(ctx, x0, y0, x1, y1, col, wd) {
+  var a = Math.atan2(y1 - y0, x1 - x0), hl = wd * 2.2;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  [['#fff', wd + 5], [col, wd]].forEach(function (s) {
+    ctx.strokeStyle = s[0]; ctx.fillStyle = s[0]; ctx.lineWidth = s[1];
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - Math.cos(a) * hl * 0.6, y1 - Math.sin(a) * hl * 0.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(a - 0.5) * hl, y1 - Math.sin(a - 0.5) * hl); ctx.lineTo(x1 - Math.cos(a + 0.5) * hl, y1 - Math.sin(a + 0.5) * hl); ctx.closePath(); ctx.stroke(); ctx.fill();
+  });
+  ctx.restore();
+}
+function finger(ctx, x, y, s, a) {
+  ctx.save(); ctx.globalAlpha = a == null ? 0.95 : a;
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(60,30,10,.25)'; ctx.beginPath(); ctx.ellipse(s * 0.1, s * 0.1, s * 0.42, s * 0.3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7a4a2a'; ctx.beginPath(); ctx.arc(0, 0, s * 0.42, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffe3c8'; ctx.beginPath(); ctx.arc(0, 0, s * 0.36, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(-s * 0.12, -s * 0.12, s * 0.12, s * 0.06, -0.6, 0, 7); ctx.fill();
+  ctx.restore();
+}
+// draw a bed: disp = quilt positions (fractional ok); moodPos = whole-number positions used for pet moods
+function drawScene(ctx, lv, geo, disp, moodPos, t, o) {
+  o = o || {};
+  drawBed(ctx, lv, geo, t);
+  drawSunSpot(ctx, lv, geo, t);
+  var c = geo.cell;
+  var moods = lv.pets.map(function (p) { return QN.mood(lv, moodPos, p); });
+  lv.pets.forEach(function (p, i) { if (QN.layers(lv, moodPos, p.x, p.y) === 0) drawPet(ctx, p.k, moods[i], geo.gx + p.x * c + c / 2, geo.gy + p.y * c + c * 0.46, c * 0.42, t, i * 1.7 + p.x, null); });
+  lv.quilts.forEach(function (q, i) {
+    var ring = o.rings && o.rings[i];
+    drawQuilt(ctx, q, geo.gx + disp[i][0] * c, geo.gy + disp[i][1] * c, geo, { t: t, lift: o.lift && o.lift[i] ? c * 0.07 : 0, ring: ring, dash: ring && ring !== '#fff', wiggle: o.wiggle && o.wiggle[i] });
+  });
+  lv.pets.forEach(function (p, i) {
+    var top = QN.topAt(lv, moodPos, p.x, p.y);
+    if (top >= 0) drawPet(ctx, p.k, moods[i], geo.gx + p.x * c + c / 2, geo.gy + p.y * c + c * 0.46, c * 0.42, t, i * 1.7 + p.x, PATS[lv.quilts[top].p]);
+  });
+  if (lv.dog) drawDog(ctx, geo.gx + lv.dog.x * c + c / 2, geo.gy + lv.dog.y * c + c * 0.42, c * 0.46, t, o.dogWiggle || 0);
+  drawBeam(ctx, lv, geo, t);
+  return moods;
+}
+
+// ---------- game state ----------
+var params = new URLSearchParams(location.search);
+var tester = params.get('unlock') === '1' || store.get('tester', false);
+var cleared = store.get('cleared', {});   // bed index -> fewest swipes used
+var tutSeen = store.get('tut', {});
+var bedIx = Math.min(store.get('bed', 0), LEVELS.length - 1);
+var lv, pos, hist, swipes, won, drag = null, anim = null, wig = {}, dogWig = 0, guide = null, particles = [], stuckShown = false;
+var cv = document.getElementById('board'), ctx = cv.getContext('2d'), geo, dpr = 1, T0 = performance.now();
+function $(id) { return document.getElementById(id); }
+function unlocked(i) { return tester || i === 0 || cleared[i - 1] != null || cleared[i] != null; }
+
+function startBed(i, keepTut) {
+  bedIx = i; store.set('bed', i);
+  lv = LEVELS[i]; pos = QN.startPos(lv); hist = []; swipes = 0; won = false; drag = null; anim = null; guide = null; particles = []; stuckShown = false;
+  $('winVeil').classList.remove('show'); $('undoBtn').classList.remove('glow');
+  $('bedName').textContent = 'Bed ' + (i + 1) + ' · ' + lv.name;
+  layout(); updateHud();
+  var tut = TUTS[i];
+  if (tut && !keepTut && !tutSeen[tut]) openTut(tut, true);
+  else afterTut(i);
+}
+function afterTut(i) {
+  if (GUIDES[i] && swipes === 0) guide = { path: GUIDES[i], step: 0 };
+  hint(HINTS[i] || 'Swipe a quilt so every pet has exactly one quilt.', 4200);
+}
+function updateHud() {
+  var moods = lv.pets.map(function (p) { return QN.mood(lv, livePos(), p); });
+  var n = moods.filter(QN.happy).length;
+  $('goalText').textContent = n + ' of ' + lv.pets.length + ' pets asleep';
+  $('barFill').style.width = (100 * n / lv.pets.length) + '%';
+  $('swipes').textContent = 'Swipes ' + swipes;
+  $('undoBtn').disabled = !hist.length;
+}
+var hintTimer = 0, winTimer = 0;
+function hint(txt, ms) {
+  var h = $('hint'); h.textContent = txt; h.classList.add('show');
+  clearTimeout(hintTimer); hintTimer = setTimeout(function () { h.classList.remove('show'); }, ms || 3200);
+}
+
+// ---------- layout: the board is the hero ----------
+function layout() {
+  var wrap = $('boardWrap'), aw = Math.min(window.innerWidth, 560) - 20, ah = wrap.clientHeight - 6;
+  var cellW = aw / (lv.w + 0.4), cellH = ah / (lv.h + 0.4 + 0.62 + 0.12);
+  var cell = Math.floor(Math.min(cellW, cellH, 96));
+  geo = bedGeo(lv, cell);
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(geo.W * dpr); cv.height = Math.round(geo.Ht * dpr);
+  cv.style.width = geo.W + 'px'; cv.style.height = geo.Ht + 'px';
+}
+window.addEventListener('resize', function () { if (lv) layout(); });
+
+// ---------- positions while dragging / sliding ----------
+function offsets() { // per-quilt display offset in cells
+  var o = lv.quilts.map(function () { return [0, 0]; });
+  var a = anim || drag;
+  if (a && a.group && a.v) a.group.forEach(function (j) { o[j][0] = a.v[0] * a.off; o[j][1] = a.v[1] * a.off; });
+  return o;
+}
+function dispPos() { var o = offsets(); return pos.map(function (p, i) { return [p[0] + o[i][0], p[1] + o[i][1]]; }); }
+function livePos() { var o = offsets(); return pos.map(function (p, i) { return [p[0] + Math.round(o[i][0]), p[1] + Math.round(o[i][1])]; }); }
+
+// ---------- input: pointer events, the quilt under the finger is the one you move ----------
+function boardPoint(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (geo.W / r.width), y: (e.clientY - r.top) * (geo.Ht / r.height) }; }
+function quiltAt(px, py) {
+  var c = geo.cell, gx = (px - geo.gx) / c, gy = (py - geo.gy) / c;
+  var cx = Math.floor(gx), cy = Math.floor(gy);
+  if (cx >= 0 && cy >= 0 && cx < lv.w && cy < lv.h) { var t = QN.topAt(lv, pos, cx, cy); if (t >= 0) return t; }
+  // a press near a quilt still picks it up (up to ~0.45 of a square away)
+  var best = -1, bd = 0.45;
+  for (var i = lv.quilts.length - 1; i >= 0; i--) {
+    var q = lv.quilts[i], p = pos[i];
+    var dx = Math.max(p[0] - gx, 0, gx - (p[0] + q.w)), dy = Math.max(p[1] - gy, 0, gy - (p[1] + q.h)), d = Math.hypot(dx, dy);
+    if (d < bd - 1e-6 && QN.grabbable(lv, pos, i)) { bd = d; best = i; }
+  }
+  return best;
+}
+cv.addEventListener('pointerdown', function (e) {
+  if (won || anim || drag) return;
+  var p = boardPoint(e), i = quiltAt(p.x, p.y);
+  if (i < 0) return;
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+  var g = QN.group(lv, pos, i);
+  drag = { id: e.pointerId, i: i, x0: p.x, y0: p.y, t0: performance.now(), group: g, v: null, off: 0, max: 0, dir: null };
+  if (i === QN.pinned(lv)) { dogWig = 0.35; hint('Biscuit is lying on this quilt. It will not budge! Quilts under it can still slide.', 3600); }
+  else if (g.length > 1) hint(g.length === 2 ? 'The quilt on top will ride along.' : 'The quilts on top will ride along.', 2200);
+});
+cv.addEventListener('pointermove', function (e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  var p = boardPoint(e), dx = p.x - drag.x0, dy = p.y - drag.y0, c = geo.cell;
+  if (!drag.dir) {
+    if (Math.hypot(dx, dy) < Math.max(8, c * 0.12)) return;
+    drag.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    var pl = QN.plan(lv, pos, drag.i, drag.dir);
+    drag.v = QN.DIRS[drag.dir]; drag.max = pl.blocked ? 0 : pl.d; drag.group = pl.group; drag.blocked = pl.blocked;
+    if (pl.blocked === 'edge') { wig[drag.i] = 0.3; hint('That quilt is already at the edge.', 1800); }
+  }
+  if (drag.max > 0) {
+    var along = (drag.v[0] ? dx * drag.v[0] : dy * drag.v[1]) / c;
+    drag.off = Math.max(0, Math.min(drag.max, along));
+    updateHud();
+  }
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  var d = drag; drag = null;
+  var dt = performance.now() - d.t0, c = geo.cell;
+  if (!d.dir || d.max === 0) { updateHud(); return; }
+  var quick = dt < 300 && d.off * c > Math.max(10, c * 0.15);
+  if (d.off >= 0.3 || quick) commit(d);
+  else { anim = { group: d.group, v: d.v, off: d.off, from: d.off, to: 0, t0: performance.now(), dur: 140, done: function () { updateHud(); } }; }
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+function commit(d) {
+  var pl = QN.plan(lv, pos, d.i, d.dir);
+  var dist = pl.d - d.off;
+  anim = { group: pl.group, v: pl.v, off: d.off, from: d.off, to: pl.d, t0: performance.now(), dur: 90 + dist * 70, bounce: true, done: function () {
+    hist.push(pos); pos = QN.apply(lv, pos, pl); swipes++;
+    if (guide) { var g = guide.path[guide.step]; if (g && g.i === d.i && g.dir === d.dir) { guide.step++; if (guide.step >= guide.path.length) guide = null; } else guide = null; }
+    afterMove();
+  } };
+}
+function afterMove() {
+  updateHud();
+  if (QN.solved(lv, pos)) { win(); return; }
+  if (!QN.solve(lv, pos)) { hint('These quilts cannot all fit from here. Tap Undo to step back.', 5000); $('undoBtn').classList.add('glow'); stuckShown = true; }
+  else { $('undoBtn').classList.remove('glow'); if (stuckShown) { stuckShown = false; $('hint').classList.remove('show'); } }
+}
+function win() {
+  won = true;
+  var prev = cleared[bedIx]; if (prev == null || swipes < prev) cleared[bedIx] = swipes; store.set('cleared', cleared);
+  var best = QN.solve(lv, QN.startPos(lv)).n;
+  var c = geo.cell;
+  lv.pets.forEach(function (p) { for (var k = 0; k < 4; k++) particles.push({ x: geo.gx + p.x * c + c / 2, y: geo.gy + p.y * c + c * 0.3, vx: (Math.random() - 0.5) * 40, vy: -40 - Math.random() * 50, life: 1.6 + Math.random(), kind: 'heart' }); });
+  for (var k2 = 0; k2 < 40; k2++) particles.push({ x: Math.random() * geo.W, y: -10 - Math.random() * 80, vx: (Math.random() - 0.5) * 30, vy: 60 + Math.random() * 60, life: 2.6, kind: 'conf', col: ['#e2504a', '#3a7bd8', '#38a873', '#f0a326', '#9257c7'][k2 % 5], rot: Math.random() * 6 });
+  var last = bedIx === LEVELS.length - 1;
+  clearTimeout(hintTimer); $('hint').classList.remove('show');
+  $('winText').innerHTML = (lv.pets.length === 2 ? 'Both' : 'All ' + lv.pets.length) + ' pets are fast asleep.<br>You used ' + swipes + ' swipe' + (swipes === 1 ? '' : 's') + (swipes === best ? ' — the fewest possible!' : '. It can be done in ' + best + '.');
+  $('winNext').textContent = last ? 'All beds' : 'Next bed';
+  var wonBed = bedIx; clearTimeout(winTimer); winTimer = setTimeout(function () { if (won && bedIx === wonBed) $('winVeil').classList.add('show'); }, 900);
+}
+
+// ---------- tools ----------
+$('undoBtn').onclick = function () { if (anim || !hist.length) return; pos = hist.pop(); swipes = Math.max(0, swipes - 1); won = false; guide = null; $('winVeil').classList.remove('show'); afterMove(); };
+$('restartBtn').onclick = function () { if (anim) return; startBed(bedIx, true); };
+$('hintBtn').onclick = function () {
+  if (anim || won) return;
+  var s = QN.solve(lv, pos);
+  if (!s) { hint('Tap Undo to step back first. These quilts cannot all fit from here.', 3600); $('undoBtn').classList.add('glow'); return; }
+  guide = { path: s.path, step: 0, once: true };
+  var m = s.path[0];
+  hint('Try sliding the ' + PATS[lv.quilts[m.i].p].label + ' quilt ' + m.dir + '.', 3600);
+};
+$('bedsBtn').onclick = openBeds;
+$('bedsClose').onclick = function () { $('bedsVeil').classList.remove('show'); };
+$('winNext').onclick = function () { if (bedIx === LEVELS.length - 1) { $('winVeil').classList.remove('show'); openBeds(); } else startBed(bedIx + 1); };
+$('winReplay').onclick = function () { startBed(bedIx, true); };
+function openBeds() {
+  var box = $('beds'); box.innerHTML = '';
+  LEVELS.forEach(function (L, i) {
+    var b = document.createElement('button'); b.className = 'btn bedBtn' + (i === bedIx ? ' cur' : '') + (unlocked(i) ? '' : ' locked');
+    b.innerHTML = (i + 1) + '<small>' + (cleared[i] != null ? '✓ asleep' : unlocked(i) ? '&nbsp;' : 'locked') + '</small>';
+    b.setAttribute('aria-label', 'Bed ' + (i + 1) + (unlocked(i) ? '' : ', locked'));
+    b.onclick = function () { if (!unlocked(i)) { b.classList.add('press'); setTimeout(function () { b.classList.remove('press'); }, 120); return; } $('bedsVeil').classList.remove('show'); startBed(i); };
+    box.appendChild(b);
+  });
+  $('bedsVeil').classList.add('show');
+}
+// hidden tester tools: ?unlock=1, or tap the title 5 times
+var taps = [];
+$('title').addEventListener('click', function () {
+  var now = Date.now(); taps = taps.filter(function (x) { return now - x < 2000; }); taps.push(now);
+  if (taps.length >= 5) { taps = []; tester = !tester; store.set('tester', tester); $('tester').style.display = tester ? 'inline-block' : 'none'; hint(tester ? 'Tester mode: every bed is open.' : 'Tester mode off.', 2000); if (tester) openBeds(); }
+});
+if (tester) $('tester').style.display = 'inline-block';
+
+// ---------- tutorials: one per new idea, step by step, shown not just told ----------
+var TUTS = { 0: 'move', 3: 'two', 5: 'carry', 9: 'sun', 10: 'dog' };
+var HINTS = {
+  0: 'Swipe the red quilt to the right.',
+  3: 'Each pet wants exactly one quilt.',
+  5: 'Slide the bottom quilt. The one on top rides along.',
+  6: 'Think: which quilt should move first?',
+  7: 'Three quilts! Bottom quilts carry everything on top.',
+  9: 'Keep the sunbeam cat out from under the quilts.',
+  10: 'Biscuit pins the quilt he lies on.',
+  11: 'Everything together. Take your time.'
+};
+var GUIDES = { 0: [{ i: 0, dir: 'right' }], 1: [{ i: 0, dir: 'up' }], 5: [{ i: 0, dir: 'right' }] };
+var DEMO = {
+  move: { w: 4, h: 2, quilts: [{ x: 0, y: 0, w: 2, h: 2, p: 0 }], pets: [{ x: 2, y: 0, k: 'cat' }, { x: 3, y: 1, k: 'bun' }], dog: null },
+  carry: { w: 4, h: 2, quilts: [{ x: 0, y: 0, w: 2, h: 2, p: 1 }, { x: 0, y: 1, w: 2, h: 1, p: 0 }], pets: [{ x: 2, y: 0, k: 'cat' }, { x: 3, y: 0, k: 'pup' }], dog: null },
+  two: { w: 3, h: 1, quilts: [{ x: 0, y: 0, w: 2, h: 1, p: 1 }, { x: 1, y: 0, w: 2, h: 1, p: 0 }], pets: [{ x: 0, y: 0, k: 'cat' }, { x: 1, y: 0, k: 'pup' }, { x: 2, y: 0, k: 'bun' }], dog: null },
+  faces: { w: 3, h: 1, quilts: [{ x: 1, y: 0, w: 2, h: 1, p: 2 }, { x: 2, y: 0, w: 1, h: 1, p: 1 }], pets: [{ x: 0, y: 0, k: 'cat' }, { x: 1, y: 0, k: 'bun' }, { x: 2, y: 0, k: 'pup' }], dog: null },
+  sun: { w: 3, h: 1, quilts: [{ x: 1, y: 0, w: 2, h: 1, p: 3 }], pets: [{ x: 0, y: 0, k: 'sun' }, { x: 1, y: 0, k: 'cat' }, { x: 2, y: 0, k: 'bun' }], dog: null },
+  sunbad: { w: 3, h: 1, quilts: [{ x: 0, y: 0, w: 2, h: 1, p: 3 }], pets: [{ x: 0, y: 0, k: 'sun' }, { x: 1, y: 0, k: 'cat' }, { x: 2, y: 0, k: 'bun' }], dog: null },
+  dog: { w: 4, h: 2, quilts: [{ x: 0, y: 0, w: 2, h: 2, p: 2 }, { x: 0, y: 0, w: 2, h: 1, p: 3 }], pets: [{ x: 2, y: 1, k: 'pup' }, { x: 3, y: 1, k: 'cat' }], dog: { x: 0, y: 0 } }
+};
+var TUT_STEPS = {
+  move: [
+    { title: 'Bedtime for pets', demo: 'faces', faces: ['Too cold', 'Just right', 'Too hot'], text: 'A pet with <b>no quilt</b> is too cold. Under <b>two quilts</b> it is too hot. <b>One quilt</b> is just right.' },
+    { title: 'Swipe a quilt', demo: 'move', text: 'Swipe a quilt and it slides <b>all the way</b> to the edge of the bed.' },
+    { title: 'Get everyone asleep', demo: 'moveEnd', text: 'When every pet has exactly one quilt, they all fall asleep. Undo and Restart are always free.' }
+  ],
+  two: [
+    { title: 'Two quilts', demo: 'two', faces: ['', 'Too hot!', ''], text: 'Now there are two quilts. Where they overlap, a pet gets <b>too hot</b>. Spread them out!' }
+  ],
+  carry: [
+    { title: 'Quilts can stack', demo: 'carryStill', text: 'A quilt can lie <b>on top</b> of another quilt.' },
+    { title: 'The bottom one carries', demo: 'carry', text: 'Slide the <b>bottom</b> quilt and every quilt lying on it <b>rides along</b>, even if it only touches a little.' },
+    { title: 'The top one moves alone', demo: 'alone', text: 'Slide the <b>top</b> quilt and it moves by itself. So the order you slide them in matters!' }
+  ],
+  sun: [
+    { title: 'The sunbeam cat', demo: 'sun', faces: ['Happy', '', ''], text: 'This golden cat loves her warm sunbeam. She only sleeps with <b>no quilt at all</b>.' },
+    { title: 'Keep her uncovered', demo: 'sunbad', faces: ['Grumpy', '', ''], text: 'Cover her and she wakes up grumpy. Every other pet still wants one quilt.' }
+  ],
+  dog: [
+    { title: 'Meet Biscuit', demo: 'dogStill', text: 'Biscuit is a big, heavy dog. He sleeps <b>on top</b> of the quilts and is always happy.' },
+    { title: 'He pins his quilt', demo: 'dog', text: 'The quilt he lies on <b>can\'t slide</b> and won\'t ride along. A quilt <b>under</b> it can still slide out.' }
+  ]
+};
+var tut = null;
+function openTut(name, fromStart) { tut = { name: name, step: 0, t0: performance.now(), fromStart: fromStart }; showTutStep(); $('tutVeil').classList.add('show'); }
+function showTutStep() {
+  var s = TUT_STEPS[tut.name][tut.step], n = TUT_STEPS[tut.name].length;
+  $('tutStep').textContent = n > 1 ? 'Step ' + (tut.step + 1) + ' of ' + n : 'New!';
+  $('tutTitle').textContent = s.title; $('tutText').innerHTML = s.text;
+  $('tutBack').style.display = tut.step > 0 ? '' : 'none';
+  $('tutNext').textContent = tut.step < n - 1 ? 'Next' : 'Let’s play';
+  tut.t0 = performance.now();
+  var dl = demoLevel(s.demo), cw = Math.min(330, window.innerWidth - 70), cell = Math.floor(Math.min(cw / (dl.w + 0.4), 185 / (dl.h + 1.14), 100));
+  tut.geo = bedGeo(dl, cell); tut.lv = dl;
+  var tc = $('tutCanvas'); tc.width = Math.round(tut.geo.W * dpr); tc.height = Math.round(tut.geo.Ht * dpr); tc.style.width = tut.geo.W + 'px'; tc.style.height = tut.geo.Ht + 'px';
+  var f = $('tutFaces'); f.innerHTML = '';
+  if (s.faces) { f.style.width = tut.geo.W + 'px'; f.style.margin = '0 auto'; s.faces.forEach(function (x) { var sp = document.createElement('span'); sp.style.width = cell + 'px'; sp.textContent = x; f.appendChild(sp); }); f.style.gap = '0'; f.style.paddingLeft = tut.geo.gx + 'px'; f.style.justifyContent = 'flex-start'; }
+}
+function demoLevel(d) { return DEMO[{ moveEnd: 'move', carryStill: 'carry', alone: 'carry', dogStill: 'dog' }[d] || d]; }
+$('tutNext').onclick = function () {
+  if (tut.step < TUT_STEPS[tut.name].length - 1) { tut.step++; showTutStep(); return; }
+  tutSeen[tut.name] = 1; store.set('tut', tutSeen); $('tutVeil').classList.remove('show'); tut = null; afterTut(bedIx);
+};
+$('tutBack').onclick = function () { if (tut.step > 0) { tut.step--; showTutStep(); } };
+function ease(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+// one looping, scripted animation per tutorial step
+function drawTut(t) {
+  var s = TUT_STEPS[tut.name][tut.step], dl = tut.lv, g = tut.geo, tc = $('tutCanvas'), c2 = tc.getContext('2d');
+  c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, g.W, g.Ht);
+  var el = (performance.now() - tut.t0) / 1000, cyc = 3.2, ph = el % cyc, c = g.cell;
+  var base = QN.startPos(dl), disp = base.map(function (p) { return p.slice(); }), o = { rings: {}, lift: {} };
+  var mover = -1, dir = null, k = 0, fx = 0, fy = 0, showF = false;
+  var slide = function (i, dirn, group) {
+    var pl = QN.plan(dl, base, i, dirn); mover = i;
+    k = ph < 0.7 ? 0 : ph < 1.5 ? ease((ph - 0.7) / 0.8) : 1;
+    (group || pl.group).forEach(function (j) { disp[j][0] += pl.v[0] * pl.d * k; disp[j][1] += pl.v[1] * pl.d * k; if (ph > 0.3 && ph < 1.6) o.lift[j] = 1; if (j !== i && ph > 0.3) o.rings[j] = '#ffcf3a'; });
+    var q = dl.quilts[i], gp = QN.grabbable(dl, base, i);
+    var cx = -1, cy = -1; for (var yy = base[i][1]; yy < base[i][1] + q.h && cx < 0; yy++) for (var xx = base[i][0]; xx < base[i][0] + q.w; xx++) if (QN.topAt(dl, base, xx, yy) === i) { cx = xx; cy = yy; break; }
+    fx = g.gx + (cx + 0.5 + pl.v[0] * pl.d * k) * c; fy = g.gy + (cy + 0.6 + pl.v[1] * pl.d * k) * c; showF = ph > 0.2 && ph < 2.0;
+    return pl;
+  };
+  var d = s.demo, pl;
+  if (d === 'move') pl = slide(0, 'right');
+  else if (d === 'moveEnd') { disp[0][0] = 2; }
+  else if (d === 'carry') {
+    pl = slide(0, 'right');
+  } else if (d === 'alone') pl = slide(1, 'right');
+  else if (d === 'dog') {
+    if (ph < 1.4) { mover = 1; showF = ph > 0.2; fx = g.gx + 1.5 * c; fy = g.gy + 0.6 * c; if (ph > 0.6 && ph < 1.3) { o.wiggle = {}; o.wiggle[1] = ph; o.dogWiggle = ph; } }
+    else { var p2 = (ph - 1.4) / 1.8; var kk = p2 < 0.15 ? 0 : p2 < 0.6 ? ease((p2 - 0.15) / 0.45) : 1; disp[0][0] += 2 * kk; showF = p2 < 0.75; fx = g.gx + (0.5 + 2 * kk) * c; fy = g.gy + 1.6 * c; o.lift[0] = p2 > 0.05 && p2 < 0.65 ? 1 : 0; }
+  }
+  var mp = disp.map(function (p) { return [Math.round(p[0]), Math.round(p[1])]; });
+  drawScene(c2, dl, g, disp, mp, t, o);
+  if (d === 'carry' && ph > 0.5) { var ax = g.gx + (disp[1][0] + 0.3) * c, ay = g.gy + (disp[1][1] + 0.66) * c; arrow(c2, ax, ay, ax + c * 1.4, ay, '#e0821c', Math.max(4, c * 0.09)); outlinedText(c2, 'rides along', ax + c * 0.7, ay - c * 0.34, Math.max(16, c * 0.26), '#b65a10'); }
+  if (d === 'dog' && ph > 0.6 && ph < 1.4) outlinedText(c2, 'stuck!', g.gx + 1.6 * c, g.gy + 0.1 * c, Math.max(15, c * 0.28), '#c0392b');
+  if (showF) finger(c2, fx, fy, c * 0.5, 0.95);
+}
+
+// ---------- main loop ----------
+function frame(now) {
+  var t = (now - T0) / 1000;
+  if (anim) {
+    var k = Math.min(1, (now - anim.t0) / anim.dur);
+    anim.off = anim.from + (anim.to - anim.from) * (1 - Math.pow(1 - k, 2));
+    if (k >= 1) { var a = anim; anim = null; a.done(); }
+    else updateHudThrottled();
+  }
+  for (var w in wig) { wig[w] -= 1 / 60; if (wig[w] <= 0) delete wig[w]; }
+  if (dogWig > 0) dogWig = Math.max(0, dogWig - 1 / 60);
+  draw(t);
+  if (tut) drawTut(t);
+  requestAnimationFrame(frame);
+}
+var lastHud = 0; function updateHudThrottled() { var n = performance.now(); if (n - lastHud > 60) { lastHud = n; updateHud(); } }
+function draw(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, geo.W, geo.Ht);
+  var o = { rings: {}, lift: {}, wiggle: {}, dogWiggle: dogWig ? dogWig * 3 : 0 };
+  var a = anim || drag;
+  if (a && a.group) {
+    a.group.forEach(function (j) { o.lift[j] = 1; });
+    if (drag) { o.rings[drag.i] = '#fff'; drag.group.forEach(function (j) { if (j !== drag.i) o.rings[j] = '#ffcf3a'; }); }
+  }
+  if (drag && !drag.dir) { QN.group(lv, pos, drag.i).forEach(function (j) { o.lift[j] = 1; if (j !== drag.i) o.rings[j] = '#ffcf3a'; }); }
+  for (var w in wig) o.wiggle[w] = wig[w];
+  var disp = dispPos(), mp = livePos();
+  drawScene(ctx, lv, geo, disp, mp, t, o);
+  // riders: a little arrow on each quilt that will ride along
+  if (drag && drag.v && drag.max > 0) drag.group.forEach(function (j) {
+    if (j === drag.i) return; var q = lv.quilts[j], c = geo.cell;
+    var cx = geo.gx + (disp[j][0] + q.w / 2) * c, cy = geo.gy + (disp[j][1] + q.h / 2) * c;
+    arrow(ctx, cx - drag.v[0] * c * 0.4, cy - drag.v[1] * c * 0.4, cx + drag.v[0] * c * 0.4, cy + drag.v[1] * c * 0.4, '#e0821c', Math.max(4, c * 0.08));
+  });
+  // guided move: a ghost finger shows the swipe
+  if (guide && !drag && !anim && !won && !tut) {
+    var m = guide.path[guide.step];
+    if (m) {
+      var q = lv.quilts[m.i], p = pos[m.i], c = geo.cell, v = QN.DIRS[m.dir], pl = QN.plan(lv, pos, m.i, m.dir);
+      var sx = -1, sy = -1; for (var yy = p[1]; yy < p[1] + q.h && sx < 0; yy++) for (var xx = p[0]; xx < p[0] + q.w; xx++) if (QN.topAt(lv, pos, xx, yy) === m.i) { sx = xx; sy = yy; break; }
+      var ph = (t % 1.8) / 1.8, k = ease(Math.min(1, ph / 0.7));
+      var x0 = geo.gx + (sx + 0.5) * c, y0 = geo.gy + (sy + 0.55) * c, dist = Math.min(pl.d, 2) * c * 0.8;
+      arrow(ctx, x0, y0, x0 + v[0] * dist, y0 + v[1] * dist, 'rgba(224,130,28,.9)', Math.max(5, c * 0.1));
+      pl.group.forEach(function (j) { if (j !== m.i) { var qq = lv.quilts[j]; var cx2 = geo.gx + (pos[j][0] + qq.w / 2) * c, cy2 = geo.gy + (pos[j][1] + qq.h / 2) * c; outlinedText(ctx, 'rides along', cx2, cy2 - c * 0.05, Math.max(15, c * 0.24), '#b65a10', 0.6 + 0.4 * Math.sin(t * 4)); } });
+      finger(ctx, x0 + v[0] * dist * k, y0 + v[1] * dist * k, c * 0.55, ph < 0.85 ? 0.95 : (1 - ph) * 6);
+    }
+  }
+  // celebration
+  particles = particles.filter(function (pa) { return pa.life > 0; });
+  particles.forEach(function (pa) {
+    pa.life -= 1 / 60; pa.x += pa.vx / 60; pa.y += pa.vy / 60;
+    if (pa.kind === 'heart') { ctx.save(); ctx.globalAlpha = Math.min(1, pa.life); ctx.fillStyle = '#fff'; heart(ctx, pa.x, pa.y, geo.cell * 0.2); ctx.fill(); ctx.fillStyle = '#ff6b8a'; heart(ctx, pa.x, pa.y, geo.cell * 0.15); ctx.fill(); ctx.restore(); }
+    else { pa.rot += 0.1; ctx.save(); ctx.translate(pa.x, pa.y); ctx.rotate(pa.rot); ctx.fillStyle = pa.col; ctx.fillRect(-4, -2.5, 8, 5); ctx.restore(); }
+  });
+}
+
+// ---------- go ----------
+startBed(unlocked(bedIx) ? bedIx : 0);
+requestAnimationFrame(frame);
+// test hooks (used by the automated checks; harmless in play)
+window.QN_TEST = { state: function () { return { bed: bedIx, pos: pos, swipes: swipes, won: won, geo: geo, tut: !!tut }; }, start: function (i) { startBed(i, true); }, skipTut: function () { if (tut) { tutSeen[tut.name] = 1; store.set('tut', tutSeen); $('tutVeil').classList.remove('show'); tut = null; afterTut(bedIx); } }, openTut: openTut, guide: function () { return guide; } };
+})();
+</script>
+</body>
+</html>
