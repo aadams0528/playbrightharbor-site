@@ -134,8 +134,11 @@ body.sl #deco{display:none}   /* the holiday garland steps aside on a Sum list l
 .cell.ghost.hintg{outline:3px dotted var(--gold);box-shadow:none}.cell.ghost.hintg>*{opacity:.35}
 .cell.ghost{background:var(--slot-hi);outline:3px solid #fff;outline-offset:-1px;box-shadow:0 0 10px rgba(255,255,255,.7)}
 .cell.gapcell{position:relative}.cell.gapcell::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.75);font-weight:800;font-size:1.2rem}
-.cell.target-cell{animation:pulse 1s ease-in-out infinite}
-@keyframes pulse{50%{background:var(--slot-hi);box-shadow:0 0 0 3px var(--gold) inset}}
+.cell.target-cell{background:var(--slot-hi);box-shadow:0 0 0 4px var(--gold) inset;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px var(--gold) inset,0 0 14px 4px var(--gold)}}
+/* Lessons: a hand drags the piece to the gold square until the player touches it (Dec 14 stats: 5 of 6 stopped on lesson 1). */
+.tuthand{position:fixed;left:0;top:0;pointer-events:none;z-index:49;font-size:44px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.tuthand .handpiece{position:absolute;left:-6px;bottom:30px;opacity:.85}.tuthand span{position:relative;left:8px}
 .tile{width:100%;height:100%;border-radius:7px;display:flex;align-items:center;justify-content:center;
   font-family:var(--display);font-weight:800;color:var(--tile-ink);font-size:calc((100cqw - 21px) / 8 * .7);line-height:1;
   box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.45);position:relative}
@@ -381,7 +384,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
       <a class="btn plain" id="insiders" href="https://playbrightharbor.com/insiders.html" target="_blank" rel="noopener">⭐ Join Insiders: play our next games first</a>
       </div>
     </div>
-    <p class="tester" hidden>Sumburst 1.5.1 test version · ads and purchases are samples.</p>
+    <p class="tester" hidden>Sumburst 1.5.2 test version · ads and purchases are samples.</p>
     <p class="tester" hidden><small>Test page only:</small> <button type="button" class="linkbtn" id="tester-reset">Start fresh (erase this browser's Sumburst save)</button></p>
   </div>
 </template>
@@ -1264,11 +1267,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&actx&&!mu
 // Analytics starts switched off in the apps and turns on only after the consent step (see initAds). Events from a
 // brand-new install's first minutes (the lessons, level 1) used to be logged before that and lost (found in Wordglow
 // and Color Rivers, 2026-11-26). They now wait here and are sent once analytics is on, or dropped if the player says no.
+// The Firebase plugin hands whole numbers and true/false to Android as int and boolean, which Firebase Analytics
+// silently drops (it takes only text, long and double), so step and level came back "(not set)". Send them as text.
+const fbParams=p=>Object.fromEntries(Object.entries(p||{}).map(([k,v])=>[k,typeof v==='number'||typeof v==='boolean'?String(v):v]));
 function track(name,params={}){
   try{
     if(window.Capacitor?.isNativePlatform?.()&&analyticsState!=='off'){
       if(analyticsState==='waiting'){if(pendingEvents.length<60)pendingEvents.push([name,params])}
-      else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params});
+      else window.Capacitor.Plugins.FirebaseAnalytics?.logEvent({name,params:fbParams(params)});
     }
   }catch{}
   try{window.gtag?.('event',name,params)}catch{}
@@ -1282,7 +1288,7 @@ function analyticsReady(on){
   const fb=window.Capacitor?.Plugins?.FirebaseAnalytics;
   // Our own once-per-install event, so new players are counted even if Firebase's own first_open was missed.
   if(!store.get('nb-first-launch-sent',false)){store.set('nb-first-launch-sent',true);try{fb?.logEvent({name:'first_launch',params:{}})}catch{}}
-  waiting.forEach(([name,params])=>{try{fb?.logEvent({name,params})}catch{}});
+  waiting.forEach(([name,params])=>{try{fb?.logEvent({name,params:fbParams(params)})}catch{}});
 }
 let sessionStart=Date.now(),sessionEnded=false;
 const sessionsPlayed=store.get('nb-sessions',0)+1;store.set('nb-sessions',sessionsPlayed);
@@ -1442,7 +1448,7 @@ function setHint(){
   const stuck=!tut&&!over&&board.filter(Boolean).length>=24&&tray.some(p=>p&&canFit(p))&&!canBlast();
   const tool=stuck?(erasers?'eraser':shuffleHelps()?'shuffle':null):null;
   $('eraser').classList.toggle('nudge',tool==='eraser');$('shuffle').classList.toggle('nudge',tool==='shuffle');
-  if(tut){h.classList.remove('basic','seen');h.innerHTML='<span>'+LESSONS[tut.step].hint+' <button type="button" class="tut-skip" id="tut-skip">Skip tutorial</button></span>';return}
+  if(tut){h.classList.remove('basic','seen');h.innerHTML='<span>'+LESSONS[tut.step].hint+(tut.miss?`<br><b class="tutmiss">Drag the ${LESSONS[tut.step].piece} onto the gold square.</b>`:'')+' <button type="button" class="tut-skip" id="tut-skip">Skip tutorial</button></span>';return}
   if(justTutored)h.innerHTML=`Your turn! Make <b>${T}</b> with touching blocks. Score <b>${goalFor(level)} points</b> to clear level ${level}.`;
   else if(!specialSeen&&tray.some(p=>p&&p.cells.some(c=>c.t.star||c.t.bomb))){
     h.innerHTML='Special blocks! A <b>★ star</b> counts as whatever number from 1 to 9 finishes the sum. When a <b>💣 bomb</b>\'s sum blasts, it also clears the 8 blocks around it.';
@@ -1485,6 +1491,7 @@ const BPAD=4,BGAP=3;  // board padding and gap between squares (match .board in 
 function cellStep(){const r=boardEl.getBoundingClientRect();const cs=(r.width-2*BPAD-BGAP*7)/8;return {cs,step:cs+BGAP,r}}
 function startDrag(i,e,slot){
   if(busy||erasing||over||!$('modal').hidden)return;
+  stopTutHand();
   clearHint();
   const p=tray[i];if(!p)return;
   e.preventDefault();
@@ -1511,7 +1518,11 @@ function moveDrag(e){
   drag.fl.style.transform=`translate(${x}px,${y}px)`;
   const {step,r}=cellStep(),a={r:Math.round((y-(r.top+BPAD))/step),c:Math.round((x-(r.left+BPAD))/step)};
   let pos=fitsAt(drag.p,a.r,a.c)?a:null;
-  if(pos&&tut&&(pos.r+drag.p.cells[0].r)*N+pos.c+drag.p.cells[0].c!==tutCell())pos=null;
+  if(tut){   // lessons: the piece rides above a finger, so a finger on the gold square counts too (Dec 14 stats)
+    const tc=tutCell(),fr=Math.floor((e.clientY-(r.top+BPAD))/step),fc=Math.floor((e.clientX-(r.left+BPAD))/step),c0=drag.p.cells[0];
+    const onIt=(pos&&(pos.r+c0.r)*N+pos.c+c0.c===tc)||(fr>=0&&fr<N&&fc>=0&&fc<N&&fr*N+fc===tc);
+    pos=onIt?{r:Math.floor(tc/N)-c0.r,c:tc%N-c0.c}:null;
+  }
   if(JSON.stringify(pos)===JSON.stringify(drag.pos))return;
   drag.pos=pos;drag.fl.classList.toggle('over-spot',!!pos);  // fade the dragged piece so the landing spot shows
   if(!pos)return renderBoard();
@@ -1535,7 +1546,7 @@ function endDrag(e){
       if(e&&e.type==='pointerup'&&overBoard(e))toast("It doesn't fit there, so it went back.\nEvery block needs an empty square.",false,READ_MS)}
   }
   else if(d.pos)place(d.i,d.pos);
-  else{renderBoard();if(tut)toast('Drop it on the glowing square');else if(e&&e.type==='pointerup'&&overBoard(e))toast("It doesn't fit there.\nDrop it where every block lands on an empty square.",false,READ_MS)}
+  else{renderBoard();if(tut){tut.miss=true;setHint();buzz(15);tutHand()}else if(e&&e.type==='pointerup'&&overBoard(e))toast("It doesn't fit there.\nDrop it where every block lands on an empty square.",false,READ_MS)}
 }
 // A piece let go over the board but in no spot it fits says why, instead of just going back (Muse round 12).
 function overBoard(e){const r=boardEl.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
@@ -2346,7 +2357,23 @@ function loadLesson(){
   const L=LESSONS[tut.step];board=Array(N*N).fill(null);track('tutorial_step',{step:tut.step+1});
   Object.entries(L.tiles).forEach(([k,v])=>board[+k]={v,star:false,bomb:false});
   tray=[null,{cells:[{r:0,c:0,t:{v:L.piece,star:false,bomb:false}}]},null];
-  renderModeTab();setHint();renderAll();
+  tut.miss=false;renderModeTab();setHint();renderAll();tutHand();
+}
+// The hand slides from the piece to the gold square, again and again, until the player touches a piece.
+let tutHandEl=null,tutHandAnim=null;
+function stopTutHand(){if(tutHandAnim)tutHandAnim.cancel();if(tutHandEl)tutHandEl.remove();tutHandEl=tutHandAnim=null}
+function tutHand(){
+  stopTutHand();if(!tut)return;
+  requestAnimationFrame(()=>{
+    const slot=$('tray').children[1],cell=boardEl.children[tutCell()];if(!tut||!slot||!cell||!slot.animate)return;
+    const a=slot.getBoundingClientRect(),b=cell.getBoundingClientRect(),tp=slot.querySelector('.piece')?.getBoundingClientRect()||a;let x0=a.left+a.width/2-14,y0=a.top+a.height/2-6,x1=b.left+b.width/2-14,y1=b.top+b.height/2-6;
+    tutHandEl=document.createElement('div');tutHandEl.className='tuthand';const pc=slot.querySelector('.piece');if(pc){const g=pc.cloneNode(true);g.className+=' handpiece';tutHandEl.appendChild(g)}tutHandEl.insertAdjacentHTML('beforeend','<span>👆</span>');document.body.appendChild(tutHandEl);
+    const hp=tutHandEl.querySelector('.handpiece'),hb=tutHandEl.getBoundingClientRect(),pb=hp?hp.getBoundingClientRect():null;   // the carried piece ends on the gold square
+    if(pb){x0=tp.left-(pb.left-hb.left);y0=tp.top-(pb.top-hb.top);x1=b.left+(b.width-pb.width)/2-(pb.left-hb.left);y1=b.top+(b.height-pb.height)/2-(pb.top-hb.top)}
+    const at=(x,y,o)=>({transform:`translate(${x}px,${y}px)`,opacity:o});
+    tutHandAnim=tutHandEl.animate([at(x0,y0,0),at(x0,y0,1),at(x0,y0,1),at(x1,y1,1),at(x1,y1,1),at(x1,y1,0)],
+      {duration:2200,iterations:Infinity,easing:'ease-in-out',delay:600,fill:'both'});
+  });
 }
 function nextLesson(){
   if(++tut.step<LESSONS.length)return loadLesson();
@@ -2354,7 +2381,7 @@ function nextLesson(){
 }
 function endTutorial(skipped){
   track(skipped?'tutorial_skip':'tutorial_complete',skipped?{step:tut.step+1}:{});
-  const tutPts=score,replay=tut.replay;tut=null;store.set('nb-tutorial-done',true);
+  stopTutHand();const tutPts=score,replay=tut.replay;tut=null;store.set('nb-tutorial-done',true);
   // After a replay, the saved Endless run picks up where it was instead of starting over.
   const back=replay&&resumeGame('nb-save-endless',false);
   if(!back)newGame('endless');
