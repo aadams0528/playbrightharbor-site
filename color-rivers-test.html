@@ -186,7 +186,7 @@ canvas{display:block;width:100%;touch-action:none;border-radius:20px;-webkit-tou
 
 <div id="app" class="booting"><script>setTimeout(()=>{const a=document.getElementById("app");if(a)a.classList.remove("booting");},3000)</script>
   <div class="top">
-    <div class="brand" id="brand">Color Rivers<small><span class="proto">Prototype </span>v0.99.39<span class="lvls"> · 258 levels</span></small></div>
+    <div class="brand" id="brand">Color Rivers<small><span class="proto">Prototype </span>v0.99.40<span class="lvls"> · 258 levels</span></small></div>
     <button class="pill" id="dailyBtn" hidden aria-label="Daily River"></button>
     <button class="pill" id="starPill" aria-label="Total stars in all chapters"><span class="st">★</span><span id="totalStars">0</span></button>
     <button class="iconbtn" id="setBtn" aria-label="Settings">⚙</button>
@@ -1307,7 +1307,7 @@ function showWin(s,ink,fresh){
    <div class="wrow"><button class="ghost" id="goRetry">${s===3||(prog.stars[ID(lv)]||0)===3?"Play again":"Play again for more stars"}</button>${last||locked?"":`<button class="ghost" id="goMap">River map</button>`}${shareHtml().replace('<div id="shareBox"','</div><div id="shareBox"')}${last?`<button class="showme" id="goEnding" style="align-self:center">Watch the ending again</button>`:""}${promoOver(dailyOpen()&&(last||!prog.daily))}`);
   $("goRetry").onclick=()=>{closeSheet();startLevel(lv);};wireShare("level",s,ink);if($("chScene"))chapterScene($("chScene"),LEVELS[lv].ch,fam);
   try{BHPromo.wire($("card"),"over");}catch(e){}
-  if(last||locked)$("goLevels").onclick=showLevels;else $("goNext").onclick=()=>{closeSheet();goNext();};
+  if(last||locked)$("goLevels").onclick=showLevels;else $("goNext").onclick=()=>{closeSheet();goNext();};wireRemTmrw();
   if($("goMap"))$("goMap").onclick=()=>{closeSheet();showLevels();}; /* Nikola + Cooper, v0.74: a way to the map from every win */
   if(last&&$("goDaily"))$("goDaily").onclick=()=>{closeSheet();startDaily();};
   if($("goDaily1"))$("goDaily1").onclick=()=>{closeSheet();startDaily();};
@@ -1481,7 +1481,10 @@ function dayWin(){const d=dayNum();if(!prog.dayWins||prog.dayWins.day!==d)prog.d
 function tomorrowLine(isDaily){
   if(prog.firstDay!==dayNum()||prog.gift)return"";const n=prog.dayWins&&prog.dayWins.day===dayNum()?prog.dayWins.n:0;
   if(!isDaily&&n!==3)return"";
-  return `<p class="tmrw">🔥 See you tomorrow! ${dailyOpen()&&!isDaily?"A new Daily River and a":"A"} welcome-back gift of ${GIFT_HINTS} free hints will be waiting.</p>`;}
+  const rb=window.CR_NATIVE&&CR_NATIVE.canRemind&&CR_NATIVE.canRemind()?`<button class="ghost" id="remTmrw">🔔 Remind me tomorrow</button>`:"";
+  return `<p class="tmrw">🔥 See you tomorrow! ${dailyOpen()&&!isDaily?"A new Daily River and a":"A"} welcome-back gift of ${GIFT_HINTS} free hints will be waiting.</p>${rb}`;}
+/* the day-1 "see you tomorrow" card offers the daily reminder in one tap, so it's asked while a player is still here (weekly stats Dec 21: only 9 of 64 new players ever saw the ask, which came after the first Daily win) */
+function wireRemTmrw(){const b=$("remTmrw");if(!b)return;b.onclick=async()=>{b.disabled=true;const ok=await CR_NATIVE.remindNow("tomorrow_card");b.textContent=ok?"🔔 Reminder on":"🔔 Reminders are off in phone settings";};}
 function welcomeBack(){
   if(prog.firstDay==null){prog.firstDay=dayNum();saveProg();return;}
   if(prog.gift||dayNum()<=prog.firstDay)return;
@@ -1581,7 +1584,7 @@ function showDailyWin(s,ink){
    <p class="streak">🔥 ${st.n}-day streak${st.best>st.n?` · best ${st.best}`:""}</p><p>${st.grace>0?"Grace day ready: miss one day and your streak stays.":`${7-st.n%7} more day${7-st.n%7===1?"":"s"} in a row to earn a grace day.`} A new river comes tomorrow.</p>${tomorrowLine(true)}
    <button class="big" id="goBack">Back to Level ${lv+1}</button><button class="ghost" id="goRetry">${s===3?"Play again":"Play again for more stars"}</button>${shareHtml()}`);wireShare("daily",s,ink);
   $("goBack").onclick=()=>{closeSheet();resumeLevel(lv);};$("goRetry").onclick=()=>{closeSheet();startDaily();};
-  if(window.CR_NATIVE&&CR_NATIVE.offerReminder)$("goBack").addEventListener("click",()=>CR_NATIVE.offerReminder(st.n),{once:true}); // asks once, after the first Daily win
+  wireRemTmrw();if(window.CR_NATIVE&&CR_NATIVE.offerReminder)["goBack","goRetry"].forEach(id=>$(id).addEventListener("click",()=>CR_NATIVE.offerReminder(st.n),{once:true})); // asks once, after the first Daily win, whichever way the card is closed
 }
 $("dailyBtn").onclick=()=>{if(daily&&!won)return;startDaily();};
 // Levels: a saga map. Chapters sit along a winding river, one stop each; tap a stop to see its levels.
