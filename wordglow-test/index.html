@@ -110,6 +110,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 }
 .cell { background: var(--slot); border-radius: 6px; position: relative; }
 .cell.preview { background: var(--slot-hi); }
+#tut-hand { position: fixed; z-index: 40; pointer-events: none; font-size: 40px; line-height: 1; left: 0; top: 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
 .cell.tut-spot { box-shadow: inset 0 0 0 3px var(--gold); animation: spot 0.9s ease-in-out infinite alternate; }
 @keyframes spot { from { background: var(--slot); } to { background: rgba(255, 207, 74, 0.45); } }
 .tut-skip, .tut-replay { font: inherit; font-size: 0.85em; background: none; border: 0; color: inherit; opacity: 0.7; text-decoration: underline; cursor: pointer; padding: 2px 4px; }
@@ -1205,7 +1206,7 @@ function resumeGame(key = SAVE_KEY, welcome = true) {
 // Each lesson is one drop on the glowing spot, then one tap to score.
 const LESSONS = [
   { letters: [[3, 2, "c"], [3, 3, "a"]], piece: { cells: [[0, 0]], letters: ["t"] }, at: [3, 4],
-    place: "<b>Lesson 1 of 3: spell a word.</b> Drag the <b>T</b> to the glowing spot to spell <b>CAT</b>.",
+    place: "<b>Lesson 1 of 3.</b> Move the <b>T</b> to the glowing spot to spell <b>CAT</b>. Drag it or just tap it.",
     tap: "CAT glows gold, so it's a real word. <b>Tap it</b> to score it." },
   { letters: [[2, 1, "t"], [2, 2, "e"], [2, 3, "a"]], piece: { cells: [[0, 0], [0, 1]], letters: ["s", "e"] }, at: [2, 4],
     place: "<b>Lesson 2 of 3: grow a word.</b> TEA is already a word, but don't tap it yet. Drag <b>S E</b> onto the end to make <b>TEASE</b>.",
@@ -1223,6 +1224,31 @@ function loadLesson() {
   tray = [SPENT, { ...L.piece, color: 2, used: false, fresh: true }, SPENT];
   tut.phase = "place"; movable = null;
 }
+// Lesson 1: a hand slides from the T in the tray to the glowing spot until the player touches the piece or the board.
+let tutHand = null;
+function showTutHand() {
+  const want = tut?.step === 0 && tut.phase === "place" && !drag;
+  if (!want) { if (tutHand) { tutHand.el.remove(); tutHand = null; } return; }
+  requestAnimationFrame(() => {
+    const piece = document.querySelector("#tray .full .piece"), [r, c] = LESSONS[0].at;
+    if (!piece || !tut || tut.step !== 0 || tut.phase !== "place") return;
+    const a = piece.getBoundingClientRect(), b = cellEl(r, c).getBoundingClientRect();
+    // The fingertip of 👆 sits near the top middle of the glyph, so aim that point at each target.
+    const from = [a.left + a.width / 2 - 14, a.top + a.height / 2 - 4], to = [b.left + b.width / 2 - 14, b.top + b.height / 2 - 4];
+    const key = from.concat(to).map(Math.round).join();
+    if (tutHand?.key === key) return;
+    if (!tutHand) { const el = document.createElement("div"); el.id = "tut-hand"; el.textContent = "👆"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); tutHand = { el }; }
+    tutHand.key = key; tutHand.anim?.cancel();
+    const at = ([x, y], s = 1) => `translate(${x}px, ${y}px) scale(${s})`;
+    if (reduceMotion) { tutHand.el.style.transform = at(from); return; }
+    tutHand.anim = tutHand.el.animate([
+      { transform: at(from), opacity: 0 }, { transform: at(from), opacity: 1, offset: 0.12 },
+      { transform: at(from, 0.85), offset: 0.25 }, { transform: at(to, 0.85), offset: 0.7 },
+      { transform: at(to), opacity: 1, offset: 0.85 }, { transform: at(to), opacity: 0 },
+    ], { duration: 2200, iterations: Infinity, easing: "ease-in-out" });
+  });
+}
+addEventListener("resize", () => { if (tutHand) { tutHand.key = null; showTutHand(); } });
 const tutSpot = () => tut?.phase === "place" ? LESSONS[tut.step].piece.cells.map(([r, c]) => [LESSONS[tut.step].at[0] + r, LESSONS[tut.step].at[1] + c]) : [];
 function endTutorial(skipped) {
   tut = null; store.set("wb-tutorial-done", true);
@@ -1374,6 +1400,7 @@ function renderBoard() {
   movableCells().forEach(([r, c]) => { for (let R = r - 1; R <= r + 1; R++) for (let C = c - 1; C <= c + 1; C++) if (R >= 0 && C >= 0 && R < N && C < N && !board[R][C]) cellEl(R, C).classList.add("nearmove"); });
   if (softHint && !softHint.eraser && !lit.length) for (let k = 0; k < N; k++) cellEl(softHint.row ?? k, softHint.col ?? k).classList.add("softhint");
   tutSpot().forEach(([r, c]) => cellEl(r, c).classList.add("tut-spot"));
+  showTutHand();
   // Hidden while the special-blocks intro is the hint above the board: it says the same thing.
   const lg = document.getElementById("legend");
   lg.hidden = specialIntro || !(board.flat().some(v => v && v.special) || tray.some(p => !p.used && p.specials?.some(Boolean)));
@@ -3004,6 +3031,7 @@ function startDrag(e, i, el, fromBoard = false, grab = null) {
   }
   const fy = grab ? (grab[0] + 0.5) / ph : 0.5, fx = grab ? (grab[1] + 0.5) / pw : 0.5;
   drag = { i, p, el, g, lift, fx, fy, target: null, fromBoard, origin, id: e.pointerId, start: [e.clientX, e.clientY] };
+  showTutHand();
   moveDrag(e);
   addEventListener("pointermove", moveDrag);
   addEventListener("pointerup", endDrag, { once: true });
@@ -3092,6 +3120,9 @@ function endDrag(e) {
       renderBoard();
     }
   } else if (target) place(i, target[0], target[1]);
+  // In a lesson any tap or drop of the piece lands it on the glowing spot: 3 of 5 new 1.3.6 players (Dec 18-27)
+  // left lesson 1 without ever placing a tile, even after the finger-on-the-spot fix.
+  else if (tut?.phase === "place" && !cancelled) { const L = LESSONS[tut.step]; place(i, L.at[0], L.at[1]); }
   else { renderBoard(); if (tut) dropToast("Drop it on the glowing spot"); else if (why) dropToast(why); }
 }
 // A drop message shows at once, never behind another message, and a repeat of the last one still shows (Muse round 22).
@@ -3201,6 +3232,10 @@ boardEl.addEventListener("click", e => {
   const k = cellEls.indexOf(e.target.closest(".cell"));
   if (k < 0) return;
   const r = Math.floor(k / N), c = k % N;
+  if (tut?.phase === "place" && tutSpot().some(([R, C]) => R === r && C === c)) {
+    const i = tray.findIndex(p => !p.used), L = LESSONS[tut.step];
+    if (i >= 0) return place(i, L.at[0], L.at[1]);
+  }
   if (!board[r][c]) return;
   if (tut?.phase === "place") return toast(tut.step === 1 ? "Not yet! Grow it first" : "Place the piece first");
   if (!erasing) {
@@ -3265,9 +3300,9 @@ const AD_UNITS = {
   ios:     { rewarded: "ca-app-pub-7780493483551677/6278655159", interstitial: "ca-app-pub-7780493483551677/3188533949" },
 };
 // Shown at the bottom of Help so players and reviewers can quote it. Keep in step with versionName (Android) and MARKETING_VERSION (iOS).
-const APP_VERSION = "1.3.6";
+const APP_VERSION = "1.3.7";
 // Filled in by the build with the commit and build time, so testers can tell builds apart.
-const BUILD_STAMP = "83274fb 2026-12-26 16:25Z";
+const BUILD_STAMP = "f34af5b 2026-12-28 18:17Z";
 let adsReady = false;
 
 // Test builds say which ad step failed, so a tester can report it; store builds stay quiet.
